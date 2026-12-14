@@ -72,3 +72,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - 邮箱验证与密码重置共用签发与消费规则，各自使用用途标记和有效期。账号行锁串行化同一账号的邮件令牌操作。[邮件令牌模块](../apps/web/src/auth/email-tokens.ts)
 - 更新 Argon2id 哈希、消费重置令牌和撤销站内会话在同一事务执行。密码登录在签发会话前持有同一账号行锁，再确认已校验的密码哈希仍然有效。[密码重置模块](../apps/web/src/auth/password-reset.ts) · [会话模块](../apps/web/src/auth/session.ts)
 - 密码重置申请和填写新密码分别在独立页面完成。[忘记密码](../apps/web/app/forgot-password/page.tsx) · [重置密码](../apps/web/app/reset-password/page.tsx)
+
+## 第 08 步 Google OAuth
+
+- Google 登录使用项目配置的回调来源和 openid-client 的 OIDC 校验。本地替身仅用于 HTTP 回环应用来源，且模拟提供方也必须是本地地址。[Google 配置](../apps/web/src/auth/google.ts) · [发起授权](../apps/web/app/auth/oauth/google/start/route.ts) · [回调](../apps/web/app/auth/oauth/google/callback/route.ts)
+- 授权尝试保存 state 和浏览器绑定标识的摘要，回调按提供方、过期时间和消费状态原子更新。提供方与主体的组合标识用于关联用户。[授权尝试](../apps/web/src/auth/oauth-attempts.ts) · [账号关联](../apps/web/src/auth/oauth-identity.ts) · [OAuth 迁移](../apps/web/drizzle/0003_oauth-google.sql)
