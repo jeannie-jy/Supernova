@@ -186,3 +186,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 输入审核调用 OpenAI Moderation，命中标记时拒绝，未标记但达到可配置分数阈值时转人工。审核表只保存决定和固定原因。[审核服务](../apps/worker/src/input-review.ts) · [迁移](../apps/web/drizzle/0012_input-reviews.sql)
 - 待审尝试以 LangGraph 中断保存断点并释放业务租约。人工决定落库后重新投递可恢复同一尝试。治理页面在第 49 步接入。[队列消费入口](../apps/worker/src/generation-consumer.ts)
+
+## 第 33 步素材理解
+
+- Worker 依据原始快照和附件归属读取已审核输入，将创意、提取内容、图像和转写标记为不可信数据。素材理解模型只接收当前任务的资料，输出校验覆盖全部附件 ID，并拒绝工具调用。[素材理解与转写](../apps/worker/src/asset-understanding.ts)
+- 阶段结果以尝试 ID 和阶段唯一登记，写入受租约保护。保存经校验的结构化摘要供下游复用。[阶段结果](../apps/worker/src/stage-results.ts) · [迁移](../apps/web/drizzle/0013_generation-stage-results.sql)

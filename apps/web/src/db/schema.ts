@@ -228,3 +228,10 @@ export const inputReviews = pgTable("input_reviews", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 }, (table) => [index("input_reviews_decision_idx").on(table.decision, table.createdAt)]);
+
+export const generationStageResults = pgTable("generation_stage_results", {
+  attemptId: uuid("attempt_id").notNull().references(() => generationAttempts.id, { onDelete: "cascade" }),
+  stage: text("stage").notNull(),
+  result: jsonb("result").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.attemptId, table.stage] })]);

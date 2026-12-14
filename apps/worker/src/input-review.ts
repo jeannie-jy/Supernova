@@ -1,9 +1,7 @@
-import type { S3Client } from "@aws-sdk/client-s3";
 import type OpenAI from "openai";
 import type { ModerationMultiModalInput } from "openai/resources/moderations";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { parseAttachment } from "./attachment-parser.js";
 import { withTransaction } from "./generation-lease.js";
 import type { ReviewDecision, WorkflowStage } from "./generation-workflow.js";
 
@@ -30,7 +28,7 @@ export async function moderateInput(
 }
 
 export type InputModerator = (input: ModerationMultiModalInput[], signal?: AbortSignal) => Promise<ReviewDecision>;
-type AttachmentLoader = (userId: string, attachmentId: string) => Promise<{
+export type AttachmentLoader = (userId: string, attachmentId: string) => Promise<{
   text?: string; images?: string[]; transcript?: string;
 }>;
 
@@ -90,7 +88,6 @@ export function createInputReview(pool: Pool, moderate: InputModerator, load: At
   };
 }
 
-export function inputReviewStage(pool: Pool, client: OpenAI, storage: S3Client, bucket: string) {
-  return createInputReview(pool, (input, signal) => moderateInput(client, input, signal),
-    (userId, attachmentId) => parseAttachment(pool, storage, bucket, userId, attachmentId));
+export function inputReviewStage(pool: Pool, client: OpenAI, load: AttachmentLoader) {
+  return createInputReview(pool, (input, signal) => moderateInput(client, input, signal), load);
 }
