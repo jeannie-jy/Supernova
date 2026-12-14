@@ -1,7 +1,7 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
-import { gameLikes, games, users } from "../db/schema";
+import { gameFavorites, gameLikes, games, users } from "../db/schema";
 
 export const catalogPageSize = 12;
 export const publishedGameCondition = and(
@@ -27,7 +27,7 @@ const selection = {
 
 function withMetadata(row: {
   id: string; author: string; publishedAt: Date | null; metadata: unknown;
-  likes: number; liked: boolean;
+  likes: number; liked: boolean; favorited: boolean;
 }) {
   const { metadata, ...game } = row;
   const source = metadata && typeof metadata === "object" ? metadata : {};
@@ -42,6 +42,10 @@ function selectionFor(userId?: string) {
     likes: sql<number>`(select count(*) from ${gameLikes} where ${gameLikes.gameId} = ${games.id})`.mapWith(Number),
     liked: sql<boolean>`exists (
       select 1 from ${gameLikes} where ${gameLikes.gameId} = ${games.id} and ${gameLikes.userId} = ${userId ?? null}
+    )`,
+    favorited: sql<boolean>`exists (
+      select 1 from ${gameFavorites}
+      where ${gameFavorites.gameId} = ${games.id} and ${gameFavorites.userId} = ${userId ?? null}
     )`,
   };
 }
@@ -108,4 +112,21 @@ export async function findPublishedGame(id: string, userId?: string) {
     .innerJoin(users, eq(games.ownerId, users.id))
     .where(and(publishedGameCondition, eq(games.id, id)));
   return row ? withMetadata(row) : undefined;
+}
+
+export async function listFavoriteGames(userId: string) {
+  const rows = await db.select({
+    ...selectionFor(userId),
+    visibility: games.visibility,
+    publishedVersion: games.currentPublishedVersionId,
+  }).from(gameFavorites)
+    .innerJoin(games, eq(gameFavorites.gameId, games.id))
+    .innerJoin(users, eq(games.ownerId, users.id))
+    .where(eq(gameFavorites.userId, userId))
+    .orderBy(desc(gameFavorites.createdAt), desc(games.id));
+
+  return rows.map(({ visibility, publishedVersion, ...row }) => ({
+    ...withMetadata(row),
+    available: visibility === "published" && Boolean(publishedVersion),
+  }));
 }

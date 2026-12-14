@@ -30,6 +30,7 @@ export default async function Home({ searchParams }: {
         <Link href="/create">Create</Link>{" "}
         <Link href="/my-games">我的作品</Link>{" "}
         <Link href="/settings/account">账号设置</Link>{" "}
+        {catalog?.signedIn && <><Link href="/favorites">我的收藏</Link>{" "}</>}
         <Link href="/login">登录</Link>{" "}
         <Link href="/register">注册</Link>
       </nav>

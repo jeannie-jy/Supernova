@@ -142,3 +142,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 22 步作品点赞
 
 - 点赞表以作品和用户作为组合主键。首页和详情使用同一查询读取总数与当前用户状态。变更读取当前会话并在事务内检查作品可见性，重复新增按主键去重。[数据库迁移](../apps/web/drizzle/0007_game-likes.sql) · [点赞操作](../apps/web/src/games/like-action.ts) · [目录查询](../apps/web/src/games/catalog.ts)
+
+## 第 23 步作品收藏
+
+- 收藏以用户和作品为组合主键。私有列表只读取当前用户的收藏。新增时检查作品公开状态，取消时按当前用户和作品删除。已下架或受限作品显示不可用条目并保留取消入口。[数据库迁移](../apps/web/drizzle/0008_game-favorites.sql) · [收藏操作](../apps/web/src/games/favorite-action.ts) · [我的收藏](../apps/web/app/favorites/page.tsx)

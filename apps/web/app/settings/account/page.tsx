@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import Link from "next/link";
 import { requireUser } from "../../../src/auth/session";
 import { db } from "../../../src/db";
 import { oauthIdentities } from "../../../src/db/schema";
@@ -28,6 +29,7 @@ export default async function AccountSettingsPage({
   return (
     <main>
       <h1>账号设置</h1>
+      <nav aria-label="账号"><Link href="/favorites">我的收藏</Link></nav>
       {oauth && Object.hasOwn(results, oauth) && <p role="status">{results[oauth]}</p>}
       <ul>
         {providers.map(({ id, label, enabled }) => (

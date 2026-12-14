@@ -57,6 +57,13 @@
       "when": 1797249734536,
       "tag": "0007_game-likes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797249885104,
+      "tag": "0008_game-favorites",
+      "breakpoints": true
     }
   ]
 }
