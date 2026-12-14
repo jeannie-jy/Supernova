@@ -209,3 +209,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 检查服务在内部网络的限额容器中构建候选游戏。Playwright 用受控资源加载 Phaser，核对收集分数、生存计时和平台跳跃终点。[检查服务](../infra/game-check/server.mjs) · [容器配置](../compose.yaml)
 - 失败证据映射到固定修复建议。LangGraph 最多返回生成节点两次，每轮规则、审核素材和检查结果按修订保存，只有验证通过的修订进入登记。[测试阶段](../apps/worker/src/game-test.ts) · [工作流](../apps/worker/src/generation-workflow.ts)
+
+## 第 38 步版本登记与运行入口
+
+- 通过试玩的修订使用尝试 ID 作为版本标识。产物逐个写入并读回验证后，事务在租约保护下分配作品版本号并同时登记版本、成功事件和任务终态。[版本登记](../apps/worker/src/finalize-game.ts) · [对象写入](../apps/worker/src/version-artifacts.ts)
+- 配置 OpenAI 密钥后，常驻 Worker 启动 pg-boss 消费并连接完整的生成节点。[Worker 入口](../apps/worker/src/index.ts) · [生成配置](../apps/worker/src/generation-pipeline.ts)

@@ -11,7 +11,9 @@ import { generationWorkflow, type WorkflowStage } from "./generation-workflow.js
 const jobData = z.object({ attemptId: z.uuid() });
 const lock = "hashtextextended($1::text, 71241)";
 
-export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute: WorkflowStage) {
+export async function startGenerationConsumer(
+  pool: Pool, boss: PgBoss, execute: WorkflowStage, options: { requireVersion?: boolean } = {},
+) {
   const checkpointer = new PostgresSaver(pool, undefined, { schema: "generation_checkpoints" });
   await checkpointer.setup();
   const queue = "game-generation";
@@ -56,6 +58,7 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
             }
             throw error;
           }
+          if (stage === "register_version" && await registeredAttempt(pool, id)) return decision;
           const recorded = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "completed" },
           ));
@@ -77,6 +80,8 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
           return;
         }
         const rejected = value.decision !== "allowed";
+        if (!rejected && await registeredAttempt(pool, attemptId)) return;
+        if (!rejected && options.requireVersion) throw new Error("Generation version was not registered.");
         if (!await finishGeneration(pool, claim, rejected ? "failed" : "succeeded", rejected ? "content_rejected" : undefined)) {
           throw new Error("Generation lease expired.");
         }
@@ -99,4 +104,12 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
       }
     }
   });
+}
+
+async function registeredAttempt(pool: Pool, attemptId: string) {
+  const result = await pool.query(`
+    select 1 from game_versions v join generation_attempts a on a.id = v.attempt_id
+    where a.id = $1 and a.status = 'succeeded'
+  `, [attemptId]);
+  return Boolean(result.rowCount);
 }

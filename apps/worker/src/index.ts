@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { Pool } from "pg";
 import { serviceIdentitySchema } from "@supernova/shared";
+import { startGenerationPipeline } from "./generation-pipeline.js";
 
 const identity = serviceIdentitySchema.parse({
   platform: "Supernova",
@@ -38,4 +39,5 @@ const server = createServer(async (request, response) => {
   }
 });
 
+await startGenerationPipeline(pool);
 server.listen(3001, () => console.log(JSON.stringify(identity)));

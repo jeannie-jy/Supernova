@@ -62,10 +62,13 @@ services:
       S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
       ATTACHMENT_PARSER_URL: http://attachment-parser:3002/parse
       GAME_CHECK_URL: http://game-check:3003/test
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     networks: [default, attachment-parsing, game-checking]
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(response => { if (!response.ok) process.exitCode = 1 })"]
       interval: 5s
