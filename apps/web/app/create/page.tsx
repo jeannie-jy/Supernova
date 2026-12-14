@@ -5,7 +5,8 @@ import { CreateComposer } from "./composer";
 import { generationLimits } from "../../src/generation/submit";
 import { versionInput } from "../../src/generation/version-input";
 import { remixDraft } from "../../src/games/remix";
-import { logout } from "../login/actions";
+import Link from "next/link";
+import { SiteHeader } from "../../src/ui/site-header";
 import { resendVerification } from "../verify-email/actions";
 
 export default async function CreatePage({
@@ -28,24 +29,27 @@ export default async function CreatePage({
     verification === "unavailable" ? "暂时无法发送，请稍后重试。" : "";
 
   return (
-    <main>
-      <h1>Create</h1>
-      <p>{user.displayName}</p>
-      {user.emailVerifiedAt ? (
-        <p>邮箱已验证。</p>
-      ) : user.hasOAuthIdentity ? (
-        <p>第三方账号已登录。</p>
-      ) : (
-        <>
+    <>
+      <SiteHeader active="create" signedIn />
+      <main className="shell">
+        <div className="page-heading">
+          <h1>创作游戏</h1>
+          <p>描述你想玩的游戏，也可以添加文件、图片或视频素材。</p>
+        </div>
+        <div className="stack">
+        {!canGenerate && (
+          <section className="panel stack">
           <p>验证邮箱后可以生成游戏。</p>
           <form action={resendVerification}><button type="submit">重新发送验证邮件</button></form>
-          {verificationMessage && <p role="status">{verificationMessage}</p>}
-        </>
+          {verificationMessage && <p className="notice" role="status">{verificationMessage}</p>}
+          </section>
       )}
-      {canGenerate && (game || version) && !editing && <p>此版本没有可编辑的创意快照。</p>}
-      {remix && <p>原作《{remix.attribution.title}》 · 作者 {remix.attribution.author}</p>}
-      {canGenerate && <CreateComposer key={editing?.version ?? editing?.game ?? "new"} limits={generationLimits()} initialTaskId={taskId} editing={editing} />}
-      <form action={logout}><button type="submit">退出登录</button></form>
-    </main>
+      {canGenerate && (game || version) && !editing && <p className="notice">此版本没有可编辑的创意快照。</p>}
+      {remix && <p className="notice">原作《{remix.attribution.title}》 · 作者 {remix.attribution.author}</p>}
+      {canGenerate && <CreateComposer key={editing?.version ?? editing?.game ?? task ?? "new"} limits={generationLimits()} initialTaskId={taskId} editing={editing} />}
+        <div><Link className="btn" href="/my-games?view=tasks">查看生成任务历史</Link></div>
+        </div>
+      </main>
+    </>
   );
 }

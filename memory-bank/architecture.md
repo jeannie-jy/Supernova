@@ -291,3 +291,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## Bento Web 界面 · 游玩
 
 - 公开游玩与私有预览共用播放器分栏，显示加载、失败、结束和重开状态。公开游玩在移动设备展示封面与键盘提示，举报弹窗沿用当前公开版本的服务端表单。[播放器](../apps/web/src/games/player.tsx) · [设备提示](../apps/web/src/games/public-player.tsx) · [举报弹窗](../apps/web/src/games/report-dialog.tsx)
+
+## Bento Web 界面 · 创作和发布
+
+- 创作区在双列展示附带素材的输入和任务进度，任务日志保留重试和版本入口。「我的作品」提供作品及生成任务视图，保留作品、版本和任务之间的链接。发布表单由版本所有者预览已登记封面，并在表单校验失败后保留编辑内容。[创作](../apps/web/app/create/page.tsx) · [我的作品](../apps/web/app/my-games/page.tsx) · [封面授权](../apps/web/src/games/artifact-access.ts)

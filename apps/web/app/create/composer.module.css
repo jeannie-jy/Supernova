@@ -1,27 +1,11 @@
-.composer {
-  max-width: 42rem;
-  padding: 1rem;
-  margin-block: 1rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.75rem;
-}
-
-.composer label {
-  display: grid;
-  gap: 0.25rem;
-  margin-block: 0.5rem;
-}
-
-.composer textarea, .composer input {
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.composer li {
-  padding-block: 0.5rem;
-  overflow-wrap: anywhere;
-}
-
-.composer button + button {
-  margin-inline-start: 0.5rem;
-}
+.attachments { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.attachments li { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.attachmentHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.composerActions { justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--line); }
+.emptyProgress { display: grid; place-content: center; text-align: center; min-height: 200px; padding: 24px; background: var(--soft); border-radius: var(--radius); }
+.emptyProgress strong { font-size: 18px; margin-bottom: 8px; }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 16px; }
+.timeline li { position: relative; padding: 0 0 16px 16px; border-left: 2px solid var(--line); }
+.timeline li::before { content: ""; position: absolute; inset: 5px auto auto -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--secondary); }
+.resultActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.resultActions > :last-child { grid-column: 1 / -1; }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import styles from "./composer.module.css";
 import { useEffect, useState } from "react";
 import { generationErrors, generationEventLabels, generationStages, generationStatusLabels } from "@supernova/shared";
 
@@ -18,7 +19,7 @@ type PollResult = {
   hasMore: boolean;
 };
 
-export function TaskProgress({ taskId }: { taskId: string }) {
+export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () => void }) {
   const [progress, setProgress] = useState<PollResult>();
   const [error, setError] = useState("");
   const [retrying, setRetrying] = useState<string>();
@@ -69,34 +70,43 @@ export function TaskProgress({ taskId }: { taskId: string }) {
     }
   }
   return (
-    <section aria-labelledby="progress-heading">
-      <h3 id="progress-heading">生成进度</h3>
-      {error && <p role="alert">{error}</p>}
+    <section aria-labelledby="progress-heading" className="panel stack">
+      <h2 id="progress-heading">生成进度</h2>
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
       {!attempt && !error && <p role="status">正在读取任务…</p>}
       {attempt && (
         <>
-          <p role="status">第 {attempt.number} 次尝试 · {
+          <p className="notice" role="status">第 {attempt.number} 次尝试 · {
             attempt.inputReview === "needs_review" && attempt.status === "running" ? "等待人工审核" : generationStatusLabels[attempt.status]
           }
             {attempt.stage && <> · {generationStages[attempt.stage]}</>}
           </p>
-          {attempt.status === "failed" && <p>{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}
+          {attempt.status === "failed" && <p className="notice notice-error">{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}
+          <div className="actions">
           {attempt.status === "failed" && (attempt.failureCode === "temporarily_unavailable" || attempt.failureCode === "internal_error") && (
-            <button type="button" disabled={retrying === attempt.id} onClick={retry}>{retrying === attempt.id ? "已申请重试…" : "重试生成"}</button>
+            <button className="btn-primary" type="button" disabled={retrying === attempt.id} onClick={retry}>{retrying === attempt.id ? "已申请重试…" : "重试生成"}</button>
           )}
-          {retryError && <p role="alert">{retryError}</p>}
-          {attempt.versionId && <Link href={`/preview/${attempt.gameId}/${attempt.versionId}`}>预览版本</Link>}
+          {attempt.status === "failed" && <button type="button" onClick={onEdit}>编辑创意</button>}
+          </div>
+          {retryError && <p className="notice notice-error" role="alert">{retryError}</p>}
+          {attempt.versionId && <div className={styles.resultActions}>
+            <Link className="btn btn-primary" href={`/preview/${attempt.gameId}/${attempt.versionId}`}>试玩预览</Link>
+            <Link className="btn" href={`/my-games/${attempt.gameId}/publish/${attempt.versionId}`}>发布</Link>
+            <Link className="btn" href={`/create?game=${attempt.gameId}&version=${attempt.versionId}`}>再次编辑或重新生成</Link>
+          </div>}
           {progress.events.length > 0 && (
-            <ol aria-label="执行日志">
+            <ol className={styles.timeline} aria-label="执行日志">
               {progress.events.map(({ seq, stage, kind, failureCode, createdAt }) => (
                 <li key={seq}>
-                  <time dateTime={createdAt}>{new Date(createdAt).toLocaleTimeString()}</time>
-                  {" · "}{generationStages[stage]} · {generationEventLabels[kind]}
-                  {failureCode && <> · {generationErrors[failureCode]}</>}
+                  <strong>{generationStages[stage]} · {generationEventLabels[kind]}</strong>
+                  <div className="meta"><time dateTime={createdAt}>{new Date(createdAt).toLocaleTimeString()}</time>
+                    {failureCode && <> · {generationErrors[failureCode]}</>}
+                  </div>
                 </li>
               ))}
             </ol>
           )}
+          <Link className="meta" href={`/my-games?task=${taskId}`}>查看任务详情 →</Link>
         </>
       )}
     </section>

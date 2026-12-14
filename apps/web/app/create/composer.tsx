@@ -182,43 +182,52 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
   }
 
   return (
-    <section aria-labelledby="create-composer-title" className={styles.composer}>
-      <h2 id="create-composer-title">描述你的游戏</h2>
-      <label>游戏创意
-        <textarea value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
+    <div className="split">
+    <section aria-labelledby="create-composer-title" className="panel stack">
+      <h2 id="create-composer-title">游戏创意</h2>
+      <label className="field"><span className="sr-only">游戏创意</span>
+        <textarea id="game-idea" value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
           rows={5} placeholder="描述玩法、角色、风格或获胜条件" />
       </label>
-      <label>添加附件
-        <input aria-describedby="attachment-limits" type="file" accept={accept} multiple disabled={submitting} onChange={addFiles} />
-      </label>
-      <p id="attachment-limits">最多 {maxAttachments} 个附件。TXT、MD、PDF、PNG、JPEG、WebP 最大 10 MiB，MP4 最大 30 MiB。</p>
-      {selectionError && <p role="alert">{selectionError}</p>}
+      <h3>附件</h3>
+      {selectionError && <p className="notice notice-error" role="alert">{selectionError}</p>}
       {attachments.length > 0 && (
-        <ul aria-label="当前消息的附件">
+        <ul className={styles.attachments} aria-label="当前消息的附件">
           {attachments.map((item) => (
             <li key={item.key}>
-              <strong>{item.name}</strong>
-              <p role="status">{item.status === "ready" ? "已上传" : item.status === "uploading" ? "上传中…" : item.error}</p>
-              <label>附件用途
+              <div className={styles.attachmentHeading}><strong>{item.name}</strong>
+              <p className={`badge ${item.status === "ready" ? "badge-success" : item.status === "error" ? "badge-danger" : ""}`} role="status">{item.status === "ready" ? "已上传" : item.status === "uploading" ? "上传中…" : item.error}</p></div>
+              <label className="field">附件用途
                 <input value={item.purpose} maxLength={250} disabled={submitting}
                   onChange={(event) => patch(item.key, { purpose: event.target.value })} />
               </label>
-              {item.status === "error" && item.file && <button type="button" onClick={() => void upload(item)}>重试</button>}
-              <button type="button" disabled={submitting} onClick={() => remove(item.key)}>移除</button>
+              <div className="actions">{item.status === "error" && item.file && <button type="button" onClick={() => void upload(item)}>重试</button>}
+              <button type="button" disabled={submitting} onClick={() => remove(item.key)}>移除</button></div>
             </li>
           ))}
         </ul>
       )}
-      <p>每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
-      <button type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput}>
+      <label className="field">添加附件
+        <input aria-describedby="attachment-limits" type="file" accept={accept} multiple disabled={submitting} onChange={addFiles} />
+      </label>
+      <p className="meta" id="attachment-limits">最多 {maxAttachments} 个附件。TXT、MD、PDF、PNG、JPEG、WebP 最大 10 MiB，MP4 最大 30 MiB。</p>
+      <p className="meta">每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
+      <div className={`actions ${styles.composerActions}`}>
+      <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput}>
         {submitting ? "提交中…" : editing ? "用编辑内容生成" : "生成游戏"}
       </button>
       {versionEndpoint && <>
         <button type="button" disabled={submitting || !hasInput} onClick={() => void submit("save")}>保存草稿</button>
         <button type="button" disabled={submitting} onClick={() => void submit("regenerate")}>按原输入重新生成</button>
       </>}
-      {submissionMessage && <p role="status">{submissionMessage}</p>}
-      {taskId && <TaskProgress key={taskId} taskId={taskId} />}
+      </div>
+      {submissionMessage && <p className="notice" role="status">{submissionMessage}</p>}
     </section>
+    {taskId ? <TaskProgress key={taskId} taskId={taskId} onEdit={() => document.getElementById("game-idea")?.focus()} /> : (
+      <section className="panel stack"><h2>生成进度</h2><div className={styles.emptyProgress}>
+        <strong>等待提交创意</strong><p className="meta">提交后可在这里查看生成阶段和结果。</p>
+      </div></section>
+    )}
+    </div>
   );
 }

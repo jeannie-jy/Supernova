@@ -15,6 +15,7 @@ const planned = z.object({ plan: z.object({ title: z.string(), premise: z.string
 export async function publicationForm(userId: string, gameId: string, versionId: string) {
   const [version] = await db.select({
     resources: gameVersions.resourceIndex, visibility: games.visibility, plan: generationStageResults.result,
+    number: gameVersions.versionNo, currentVersion: games.currentPublishedVersionId,
   }).from(gameVersions).innerJoin(games, eq(gameVersions.gameId, games.id)).leftJoin(generationStageResults, and(
     eq(generationStageResults.attemptId, gameVersions.attemptId), eq(generationStageResults.stage, "plan_game"),
   )).where(and(eq(games.id, gameId), eq(gameVersions.id, versionId), eq(games.ownerId, userId)));
@@ -32,7 +33,8 @@ export async function publicationForm(userId: string, gameId: string, versionId:
     coverAssetId: covers[0] ?? null,
     allowRemix: false,
   };
-  return { values, covers, status: saved?.status, reason: saved?.reviewReason };
+  return { values, covers, status: saved?.status, reason: saved?.reviewReason,
+    number: version.number, updatesPublished: version.visibility === "published" && version.currentVersion !== versionId };
 }
 
 function coverOptions(index: unknown) {

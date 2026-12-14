@@ -146,6 +146,21 @@ const exchange = z.object({
 });
 const savedResources = z.array(z.object({ path: z.string() }));
 
+const coverResources = z.array(z.object({ id: z.string().optional(), path: z.string(), mediaType: z.string() }));
+function coverImages(resources: unknown) {
+  return (coverResources.safeParse(resources).data ?? []).filter((item) =>
+    item.id && /^assets\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(item.path) &&
+    ["image/png", "image/jpeg", "image/webp"].includes(item.mediaType));
+}
+
+export async function privateCoverPreviews(userId: string, gameId: string, versionId: string) {
+  const version = await authorizedVersion(gameId, versionId, userId);
+  const images = coverImages(version?.resources);
+  if (!images.length) return [];
+  const urls = await signObjects(images.map(({ path }) => `games/${gameId}/versions/${versionId}/${path}`));
+  return images.map(({ id }, index) => ({ id, url: urls[index] }));
+}
+
 export async function publishedCover(gameId: string, versionId: string) {
   if (!start.safeParse({ gameId, versionId }).success) return undefined;
   const [edition] = await db.select({
@@ -155,11 +170,7 @@ export async function publishedCover(gameId: string, versionId: string) {
   )).where(and(eq(games.id, gameId), eq(games.visibility, "published"), eq(gameVersions.id, versionId)));
   if (!edition) return undefined;
   const id = z.object({ coverAssetId: z.string() }).safeParse(edition.metadata).data?.coverAssetId;
-  const resource = z.array(z.object({
-    id: z.string().optional(), path: z.string(), mediaType: z.string(),
-  })).safeParse(edition.resources).data?.find((item) => item.id === id &&
-    /^assets\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(item.path) &&
-    ["image/png", "image/jpeg", "image/webp"].includes(item.mediaType));
+  const resource = coverImages(edition.resources).find((item) => item.id === id);
   if (!id || !resource) return undefined;
   const [url] = await signObjects([`games/${gameId}/versions/${versionId}/${resource.path}`]);
   return url;

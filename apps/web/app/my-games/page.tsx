@@ -7,7 +7,8 @@ import { generationHistory, historyStatus } from "../../src/generation/history";
 import { generationTaskCost } from "../../src/generation/cost";
 import { listOwnedGames, ownedVersions, publicationLabels, visibilityLabels } from "../../src/games/owned-games";
 import { withdrawPublication } from "../../src/games/publication";
-import { logout } from "../login/actions";
+import { SiteHeader } from "../../src/ui/site-header";
+import styles from "./library.module.css";
 
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 const costCategories: Record<string, string> = {
@@ -21,22 +22,25 @@ export default async function MyGamesPage({ searchParams }: {
   const gameId = z.uuid().safeParse(params.game).data;
   const status = historyStatus.safeParse(params.status).data;
   const taskId = z.uuid().safeParse(params.task).data;
+  const showTasks = params.view === "tasks" || Boolean(taskId || status || params.page);
+  const collection = params.collection === "published" ? "published" : "draft";
   const page = typeof params.page === "string" && /^\d{1,5}$/.test(params.page) ? Math.max(1, Number(params.page)) : 1;
   const url = (targetPage = page, selected?: string) => {
-    const query = new URLSearchParams();
+    const query = new URLSearchParams({ view: "tasks" });
     if (gameId) query.set("game", gameId);
     if (status) query.set("status", status);
     if (targetPage > 1) query.set("page", String(targetPage));
     if (selected) query.set("task", selected);
     return query.size ? "/my-games?" + query.toString() : "/my-games";
   };
-  const user = await requireUser(url(page, taskId));
+  const user = await requireUser(showTasks ? url(page, taskId) : `/my-games?${new URLSearchParams(Object.fromEntries(Object.entries({ collection, game: gameId }).filter((entry): entry is [string, string] => Boolean(entry[1]))))}`);
   const [history, works, versions] = await Promise.all([
     generationHistory(user.id, { gameId, status, taskId, page }),
     listOwnedGames(user.id),
     gameId ? ownedVersions(user.id, gameId) : [],
   ]);
   const selected = works.find((work) => work.id === gameId);
+  const activeCollection = selected?.visibility === "published" ? "published" : selected ? "draft" : collection;
   async function withdraw() {
     "use server";
     if (!gameId) return;
@@ -49,26 +53,41 @@ export default async function MyGamesPage({ searchParams }: {
   const titles = new Map(history.works.map((work) => [work.id, work.title]));
 
   return (
-    <main>
-      <h1>我的作品</h1>
-      <p>{user.displayName}</p>
-      <Link href="/create">创建游戏</Link>
-      {(["published", "draft", "withdrawn", "restricted"] as const).map((visibility) => {
+    <>
+      <SiteHeader active="library" signedIn />
+      <main className="shell stack">
+        <div className={styles.heading}>
+          <div className="page-heading"><h1>我的作品</h1><p>管理草稿、已发布作品、历史版本和生成任务。</p></div>
+          <Link className="btn btn-primary" href="/create">＋ 新建游戏</Link>
+        </div>
+        <nav className="actions" aria-label="作品工作区">
+          <Link className={`btn ${showTasks ? "" : "btn-dark"}`} aria-current={!showTasks ? "page" : undefined} href="/my-games">作品</Link>
+          <Link className={`btn ${showTasks ? "btn-dark" : ""}`} aria-current={showTasks ? "page" : undefined} href={url(page, taskId)}>生成任务</Link>
+        </nav>
+        {!showTasks ? <div className="split">
+          <section className="panel stack">
+            <h2>作品列表</h2>
+            <nav className="actions" aria-label="作品分类">
+              <Link className={`btn ${activeCollection === "draft" ? "btn-soft" : ""}`} href="/my-games?collection=draft">草稿</Link>
+              <Link className={`btn ${activeCollection === "published" ? "btn-soft" : ""}`} href="/my-games?collection=published">已发布</Link>
+            </nav>
+      {(activeCollection === "published" ? ["published"] as const : ["draft", "withdrawn", "restricted"] as const).map((visibility) => {
         const group = works.filter((work) => work.visibility === visibility);
         if (!group.length && (visibility === "withdrawn" || visibility === "restricted")) return null;
         return (
-          <section key={visibility} aria-label={visibilityLabels[visibility]}>
-            <h2>{visibilityLabels[visibility]}</h2>
+          <section key={visibility} className="stack" aria-label={visibilityLabels[visibility]}>
+            <h3>{visibilityLabels[visibility]}</h3>
             {group.length === 0 ? <p>暂无作品。</p> : (
-              <ul>{group.map((work) => (
-                <li key={work.id}><Link href={`/my-games?game=${work.id}#version-history`}>{work.title}</Link></li>
+              <ul className={styles.list}>{group.map((work) => (
+                <li key={work.id}><Link className={styles.work} aria-current={selected?.id === work.id ? "true" : undefined} href={`/my-games?game=${work.id}#version-history`}><strong>{work.title}</strong><span className="badge">{visibilityLabels[work.visibility]}</span></Link></li>
               ))}</ul>
             )}
           </section>
         );
       })}
-      {selected && (
-        <section aria-labelledby="version-history">
+          </section>
+      {selected ? (
+        <section className="panel stack" aria-labelledby="version-history">
           <h2 id="version-history">版本历史 · {selected.title}</h2>
           {selected.visibility === "draft" && selected.sourceVersionId && (
             <Link href={`/create?game=${selected.id}`}>继续创作 Remix</Link>
@@ -81,30 +100,36 @@ export default async function MyGamesPage({ searchParams }: {
               <details>
                 <summary>主动下架</summary>
                 <p>确认后将停止公开展示和游玩。你仍可在这里预览版本。</p>
-                <form action={withdraw}><button type="submit">确认下架</button></form>
+                <form action={withdraw}><button className="btn-danger" type="submit">确认下架</button></form>
               </details>
             </>
           )}
           {versions.length === 0 ? <p>暂无可预览版本。</p> : (
-            <ol aria-label="作品版本">
+            <ol className={styles.rows} aria-label="作品版本">
               {versions.map((version) => (
-                <li key={version.id}>
-                  <Link href={`/preview/${selected.id}/${version.id}`}>预览版本 {version.number}</Link>
-                  {" · "}<time dateTime={version.createdAt.toISOString()}>{dateTime.format(version.createdAt)}</time>
+                <li key={version.id} className="stack">
+                  <strong>版本 {version.number}</strong>
+                  <div className="meta"><time dateTime={version.createdAt.toISOString()}>{dateTime.format(version.createdAt)}</time>
                   {selected.visibility === "published" && selected.currentVersion === version.id && <> · 当前公开版本</>}
                   {version.status && Object.hasOwn(publicationLabels, version.status) &&
                     <> · {publicationLabels[version.status as keyof typeof publicationLabels]}</>}
-                  {" · "}<Link href={url(1, version.taskId)}>来源任务</Link>
-                  {selected.visibility !== "restricted" && <> · <Link href={`/create?game=${selected.id}&version=${version.id}`}>再次编辑或重新生成</Link></>}
-                  {selected.visibility !== "restricted" && <> · <Link href={`/my-games/${selected.id}/publish/${version.id}`}>发布资料</Link></>}
+                  </div>
+                  <div className="actions"><Link className="btn btn-primary" href={`/preview/${selected.id}/${version.id}`}>预览版本 {version.number}</Link>
+                  <Link className="btn" href={url(1, version.taskId)}>来源任务</Link>
+                  {selected.visibility !== "restricted" && <><Link className="btn" href={`/create?game=${selected.id}&version=${version.id}`}>再次编辑或重新生成</Link></>}
+                  {selected.visibility !== "restricted" && <><Link className="btn" href={`/my-games/${selected.id}/publish/${version.id}`}>发布资料</Link></>}
+                  </div>
                 </li>
               ))}
             </ol>
           )}
         </section>
-      )}
+      ) : <section className="panel panel-soft stack"><h2>版本历史</h2><p>选择一部作品以查看可试玩和已发布的版本。</p></section>}
+        </div> : <div className={`split ${styles.history}`}>
+      <section className="panel stack">
       <h2>生成任务历史</h2>
-      <form action="/my-games" method="get">
+      <form className="actions" action="/my-games" method="get">
+        <input type="hidden" name="view" value="tasks" />
         <label htmlFor="history-game">作品</label>
           <select id="history-game" name="game" defaultValue={gameId ?? ""}>
             <option value="">全部作品</option>
@@ -118,22 +143,22 @@ export default async function MyGamesPage({ searchParams }: {
           </select>
         {" "}
         <button type="submit">筛选</button>{" "}
-        <Link href="/my-games">清空筛选</Link>
+        <Link className="meta" href="/my-games?view=tasks">清空筛选</Link>
       </form>
       {history.tasks.length ? (
-        <ul aria-label="生成任务">
+        <ul className={styles.list} aria-label="生成任务">
           {history.tasks.map((task) => (
             <li key={task.id}>
-              <Link href={url(page, task.id)}>{titles.get(task.gameId)} · {dateTime.format(task.createdAt)} · {generationStatusLabels[task.status]}</Link>
+              <Link className={styles.work} aria-current={task.id === taskId ? "true" : undefined} href={url(page, task.id)}><span><strong>{titles.get(task.gameId)}</strong><br /><span className="meta">{dateTime.format(task.createdAt)}</span></span><span className={`badge ${task.status === "failed" ? "badge-danger" : task.status === "succeeded" ? "badge-success" : ""}`}>{generationStatusLabels[task.status]}</span></Link>
             </li>
           ))}
         </ul>
       ) : <p>没有符合条件的任务。</p>}
       {page > 1 && <Link href={url(page - 1)}>上一页</Link>}{" "}
       {history.hasNext && <Link href={url(page + 1)}>下一页</Link>}
-      {taskId && !detail && <p>任务暂不可用。</p>}
-      {detail && (
-        <section aria-labelledby="task-history-detail">
+      </section>
+      {detail ? (
+        <section className="panel stack" aria-labelledby="task-history-detail">
           <h2 id="task-history-detail">任务详情</h2>
           <Link href={`/create?task=${detail.id}`}>查看当前进度</Link>
           <h3>输入快照</h3>
@@ -148,7 +173,7 @@ export default async function MyGamesPage({ searchParams }: {
             </>
           ) : <p>此任务没有可显示的创意快照。</p>}
           <h3>执行尝试</h3>
-          <ol aria-label="历次尝试">
+          <ol className={styles.rows} aria-label="历次尝试">
             {detail.attempts.map((attempt) => (
               <li key={attempt.id}>
                 第 {attempt.number} 次尝试 · {generationStatusLabels[attempt.status]}
@@ -176,8 +201,9 @@ export default async function MyGamesPage({ searchParams }: {
             </ul>
           ) : <p>暂无模型用量记录。</p>}
         </section>
-      )}
-      <form action={logout}><button type="submit">退出登录</button></form>
-    </main>
+      ) : <section className="panel panel-soft stack"><h2>任务详情</h2><p>{taskId ? "任务暂不可用。" : "选择一条任务以查看输入快照、执行尝试和成本。"}</p></section>}
+        </div>}
+      </main>
+    </>
   );
 }
