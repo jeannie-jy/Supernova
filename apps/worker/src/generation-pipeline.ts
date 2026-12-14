@@ -16,11 +16,22 @@ import { createArtifactStore } from "./version-artifacts.js";
 
 export async function startGenerationPipeline(pool: Pool) {
   const { OPENAI_API_KEY, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, GAME_CHECK_URL } = process.env;
+  const responsesBaseURL = process.env.OPENAI_RESPONSES_BASE_URL;
+  const responsesApiKey = process.env.OPENAI_RESPONSES_API_KEY;
+  if (Boolean(responsesBaseURL) !== Boolean(responsesApiKey)) {
+    throw new Error("The Responses provider requires both a base URL and an API key.");
+  }
+  if (responsesBaseURL && !OPENAI_API_KEY) {
+    throw new Error("Generation requires OPENAI_API_KEY for moderation, transcription, and image generation.");
+  }
   if (!OPENAI_API_KEY) return;
   if (!S3_ENDPOINT || !S3_BUCKET || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY || !GAME_CHECK_URL) {
     throw new Error("Generation requires storage and game checker configuration.");
   }
   const openai = new OpenAI({ apiKey: OPENAI_API_KEY, timeout: 45_000, maxRetries: 0, fetch: budgetedModelFetch(pool) });
+  const responses = responsesBaseURL && responsesApiKey
+    ? openai.withOptions({ baseURL: responsesBaseURL, apiKey: responsesApiKey })
+    : openai;
   const storage = new S3Client({
     endpoint: S3_ENDPOINT,
     region: process.env.S3_REGION ?? "us-east-1",
@@ -31,11 +42,11 @@ export async function startGenerationPipeline(pool: Pool) {
   const load = attachmentLoader(pool, openai, storage, S3_BUCKET);
   const handlers = {
     review_input: inputReviewStage(pool, openai, load),
-    understand_assets: assetUnderstandingStage(pool, openai, load),
-    plan_game: gamePlanningStage(pool, openai),
-    generate_game: gameGenerationStage(pool, openai),
+    understand_assets: assetUnderstandingStage(pool, responses, load),
+    plan_game: gamePlanningStage(pool, responses),
+    generate_game: gameGenerationStage(pool, responses),
     generate_images: gameImagesStage(pool, openai, store),
-    test_game: gameTestStage(pool, store, openai, GAME_CHECK_URL),
+    test_game: gameTestStage(pool, store, responses, GAME_CHECK_URL),
     register_version: finalizeGameStage(pool, store),
   };
   const boss = new PgBoss({

@@ -320,6 +320,8 @@ npm.cmd exec --package=pnpm@11.25.0 -- pnpm test:e2e
 
 ## 第 52 步 · 测算准备
 
+- 已接通公司 Responses 网关的 `gpt-6.2-sol`，通过真实纯文字收集和参考图平台跳跃的生成与私有预览。Worker 构建通过，Vitest 10 项通过。生图与转写因 OpenAI 项目余额耗尽等待补测，月预算待确认。[样本与费用](./cost-measurement.md)
+
 - 成本汇总脚本已用 PostgreSQL 样本验证。汇总包含失败与成功尝试、重复任务 ID 去重及待核对调用，并可按预计试用规模推算月支出。
 - 实测等待试用环境的模型密钥。测算结果和月预算尚待确认。[测算步骤](./cost-measurement.md)
 - 核对供应商停用记录后，将默认生图模型更新为 `gpt-image-2.6-flare`，并使 Compose 支持覆盖测算使用的模型。Worker 构建及 Compose 配置检查通过。
