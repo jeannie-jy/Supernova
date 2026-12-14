@@ -279,3 +279,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - Worker 的测算命令按任务 ID 读取计费账本，将同一任务的所有尝试计入费用。输出各计费类别、待核对调用及已知成本推算。[测算脚本](../apps/worker/scripts/measure-generation-cost.mjs) · [测算步骤](./cost-measurement.md)
 - Worker 的默认生图模型为 `gpt-image-2.6-flare`。Compose 将文字、视觉、生图和转写的模型配置传给 Worker。[Compose 配置](../compose.yaml)
 - 计费账本支持分别按文本 token、音频 token 或供应商返回的音频时长核算转写调用。[模型计费](../apps/worker/src/model-budget.ts)
+
+## Bento Web 界面 · 共享基础与发现
+
+- Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

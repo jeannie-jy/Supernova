@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { currentUser, requireUser } from "../../../src/auth/session";
 import { createRemix, remixAttribution } from "../../../src/games/remix";
 import { catalogFilters, catalogUrl, findPublishedGame, type CatalogSearchParams } from "../../../src/games/catalog";
-import { GameCover, GameFacts } from "../../../src/games/catalog-card";
+import { SiteHeader } from "../../../src/ui/site-header";
+import { GameCover, GameFacts, GameSocial, GameTags } from "../../../src/games/catalog-card";
 import styles from "../../../src/games/catalog.module.css";
 
 export default async function GameDetails({ params, searchParams }: {
@@ -26,19 +27,37 @@ export default async function GameDetails({ params, searchParams }: {
   }
 
   return (
-    <main className={styles.page}>
-      <p><Link href={catalogUrl(filters)}>返回首页</Link></p>
-      <h1>{game.title}</h1>
-      <GameCover game={game} />
-      <GameFacts game={game} returnTo={catalogUrl(filters, `/games/${gameId}`)} signedIn={Boolean(user)} />
-      {attribution && <p>原作 <Link href={`/games/${attribution.gameId}`}>{attribution.title}</Link> · 作者 {attribution.author}</p>}
-      {game.description && <p className={styles.detailText}>{game.description}</p>}
-      {game.instructions && <section>
-        <h2>玩法</h2>
-        <p className={styles.detailText}>{game.instructions}</p>
-      </section>}
-      <Link href={`/play/${game.id}`}>直接游玩</Link>
-      {game.allowRemix && <form action={remix}><button type="submit">Remix</button></form>}
-    </main>
+    <>
+      <SiteHeader signedIn={Boolean(user)} />
+      <main className="shell stack">
+        <div><Link className="back-link" href={catalogUrl(filters)}>← 返回首页</Link></div>
+        <div className={styles.detailGrid}>
+          <GameCover game={game} eager />
+          <section className="panel stack">
+            <div className="badges">
+              <GameTags tags={game.tags} />
+              {game.allowRemix && <span className="badge badge-peach">允许 Remix</span>}
+            </div>
+            <h1>{game.title}</h1>
+            <GameFacts game={game} />
+            {game.description && <p className={styles.detailText}>{game.description}</p>}
+            <div className={styles.detailActions}>
+              <Link className="btn btn-primary" href={`/play/${game.id}`}><span aria-hidden="true">▶</span>开始游玩</Link>
+              <div>
+                <GameSocial game={game} returnTo={catalogUrl(filters, `/games/${gameId}`)} signedIn={Boolean(user)} />
+                {game.allowRemix && <form action={remix}><button className="btn-soft" type="submit">Remix</button></form>}
+              </div>
+            </div>
+          </section>
+        </div>
+        {(game.instructions || attribution) && (
+          <section className="panel panel-soft stack">
+            <h2>玩法</h2>
+            {game.instructions && <p className={styles.detailText}>{game.instructions}</p>}
+            {attribution && <p>原作 <Link href={`/games/${attribution.gameId}`}>{attribution.title}</Link> · 作者 {attribution.author}</p>}
+          </section>
+        )}
+      </main>
+    </>
   );
 }

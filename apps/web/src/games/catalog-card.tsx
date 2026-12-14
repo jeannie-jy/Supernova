@@ -4,55 +4,87 @@ import { setGameLike } from "./like-action";
 import { setGameFavorite } from "./favorite-action";
 import styles from "./catalog.module.css";
 
-export function GameCover({ game }: { game: CatalogGame }) {
-  if (!game.coverUrl) return <div className={styles.cover} role="img" aria-label="暂无封面" />;
+const placeholderCovers = ["orbit", "reef", "dune", "moss"];
+const publishedDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeZone: "UTC" });
 
-  return <img className={styles.cover} src={game.coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+export function GameCover({ game, eager = false }: { game: CatalogGame; eager?: boolean }) {
+  const fallback = placeholderCovers[(game.id.codePointAt(0) ?? 0) % placeholderCovers.length];
+  return (
+    <img className={styles.cover} src={game.coverUrl ?? `/design/${fallback}.webp`}
+      alt="" loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" />
+  );
 }
 
-export function FavoriteControl({ game, returnTo, signedIn }: {
+export function FavoriteControl({ game, returnTo, signedIn, compact = false }: {
   game: CatalogGame;
   returnTo: string;
   signedIn: boolean;
+  compact?: boolean;
 }) {
-  if (!signedIn) return <Link href={`/login?next=${encodeURIComponent(returnTo)}`}>收藏</Link>;
+  const label = game.favorited ? "取消收藏" : "收藏";
+  const className = compact ? `btn ${styles.iconButton}` : "btn";
+  const content = compact ? <span className={styles.bookmark} aria-hidden="true" /> : label;
+  if (!signedIn) return <Link className={className} aria-label={label} href={loginUrl(returnTo)}>{content}</Link>;
 
   return (
     <form action={setGameFavorite.bind(null, game.id, returnTo)}>
       <input type="hidden" name="favorite" value={game.favorited ? "remove" : "add"} />
-      <button type="submit">{game.favorited ? "取消收藏" : "收藏"}</button>
+      <button className={className} type="submit" aria-label={label} aria-pressed={game.favorited}>{content}</button>
     </form>
   );
 }
 
-export function GameFacts({ game, returnTo, signedIn }: {
+function loginUrl(returnTo: string) {
+  return `/login?next=${encodeURIComponent(returnTo)}`;
+}
+
+function LikeControl({ game, returnTo, signedIn, compact }: {
   game: CatalogGame;
   returnTo: string;
   signedIn: boolean;
+  compact?: boolean;
 }) {
+  const label = game.liked ? "取消点赞" : "点赞";
+  const className = compact ? `btn ${styles.iconButton}` : "btn";
+  const content = compact ? <span aria-hidden="true">{game.liked ? "♥" : "♡"}</span> : label;
+  return signedIn ? (
+    <form action={setGameLike.bind(null, game.id, returnTo)}>
+      <input type="hidden" name="like" value={game.liked ? "remove" : "add"} />
+      <button className={className} type="submit" aria-label={label} aria-pressed={game.liked}>{content}</button>
+    </form>
+  ) : <Link className={className} aria-label={label} href={loginUrl(returnTo)}>{content}</Link>;
+}
+
+export function GameFacts({ game }: { game: CatalogGame }) {
   return (
     <div className={styles.facts}>
-      <span>作者 {game.author}</span>
-      {game.publishedAt && (
-        <time dateTime={game.publishedAt.toISOString()}>
-          {new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeZone: "UTC" }).format(game.publishedAt)}
-        </time>
-      )}
-      <span>点赞 {game.likes}</span>
-      {signedIn ? (
-        <form action={setGameLike.bind(null, game.id, returnTo)}>
-          <input type="hidden" name="like" value={game.liked ? "remove" : "add"} />
-          <button type="submit">{game.liked ? "取消点赞" : "点赞"}</button>
-        </form>
-      ) : <Link href={`/login?next=${encodeURIComponent(returnTo)}`}>点赞</Link>}
-      <FavoriteControl game={game} returnTo={returnTo} signedIn={signedIn} />
-      <span>游玩 {game.plays}</span>
-      {game.tags.length > 0 && (
-        <ul className={styles.tags} aria-label="标签">
-          {game.tags.map((tag, index) => <li key={`${tag}-${index}`}>{tag}</li>)}
-        </ul>
-      )}
+      <span>{game.author}</span>
+      {game.publishedAt && <time dateTime={game.publishedAt.toISOString()}>{publishedDate.format(game.publishedAt)}</time>}
+      <span>{game.likes.toLocaleString("zh-CN")} 赞</span>
+      <span>{game.plays.toLocaleString("zh-CN")} 次游玩</span>
     </div>
+  );
+}
+
+export function GameTags({ tags }: { tags: string[] }) {
+  return tags.length > 0 && (
+    <ul className="badges" aria-label="标签">
+      {tags.map((tag) => <li className="badge" key={tag}>{tag}</li>)}
+    </ul>
+  );
+}
+
+export function GameSocial({ game, returnTo, signedIn, compact }: {
+  game: CatalogGame;
+  returnTo: string;
+  signedIn: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <>
+      <LikeControl game={game} returnTo={returnTo} signedIn={signedIn} compact={compact} />
+      <FavoriteControl game={game} returnTo={returnTo} signedIn={signedIn} compact={compact} />
+    </>
   );
 }
 
@@ -64,11 +96,20 @@ export function CatalogCard({ game, detailsUrl, returnTo, signedIn }: {
 }) {
   return (
     <article className={styles.card}>
-      <Link href={detailsUrl} aria-label={`查看 ${game.title}`}><GameCover game={game} /></Link>
-      <h3><Link href={detailsUrl}>{game.title}</Link></h3>
-      <GameFacts game={game} returnTo={returnTo} signedIn={signedIn} />
-      {game.description && <p className={styles.summary}>{game.description}</p>}
-      <Link href={`/play/${game.id}`}>直接游玩</Link>
+      <div className={styles.cardMedia}>
+        <Link href={detailsUrl} aria-label={`查看 ${game.title}`}><GameCover game={game} /></Link>
+        {game.tags[0] && <span className={`badge ${styles.coverTag}`}>{game.tags[0]}</span>}
+        <div className={styles.cardSocial}><GameSocial game={game} returnTo={returnTo} signedIn={signedIn} compact /></div>
+      </div>
+      <div className={styles.cardContent}>
+        <h3><Link href={detailsUrl}>{game.title}</Link></h3>
+        {game.description && <p className={styles.summary}>{game.description}</p>}
+        {game.tags.length > 1 && <GameTags tags={game.tags.slice(1)} />}
+        <footer className={styles.cardFooter}>
+          <GameFacts game={game} />
+          <Link className={`btn ${styles.playLink}`} href={`/play/${game.id}`}><span aria-hidden="true">▶</span>直接游玩</Link>
+        </footer>
+      </div>
     </article>
   );
 }
