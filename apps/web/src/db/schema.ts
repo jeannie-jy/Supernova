@@ -152,6 +152,21 @@ export const gamePlays = pgTable("game_plays", {
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.gameId, table.sessionId] })]);
 
+export const gameReports = pgTable("game_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  gameId: uuid("game_id").notNull(),
+  versionId: uuid("version_id").notNull(),
+  reporterKey: text("reporter_key").notNull(),
+  reason: text("reason").notNull(),
+  description: text("description").notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  foreignKey({ columns: [table.gameId, table.versionId], foreignColumns: [gameVersions.gameId, gameVersions.id] }),
+  unique("game_reports_reporter_version_reason").on(table.reporterKey, table.versionId, table.reason),
+  index("game_reports_created_idx").on(table.createdAt),
+]);
+
 export const uploadStatus = pgEnum("upload_status", ["pending", "ready", "rejected"]);
 
 export const uploads = pgTable("uploads", {

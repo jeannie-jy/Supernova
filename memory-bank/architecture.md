@@ -252,3 +252,6 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 47 步治理会话
 
 - 管理员密码用配置的 Argon2id 哈希验证。会话令牌仅在 `/admin` 路径使用，数据库保留摘要、八小时有效期和撤销时间。数据库限制全站每分钟最多十次密码校验。[管理员会话](../apps/web/src/auth/admin-session.ts) · [迁移](../apps/web/drizzle/0018_admin-sessions.sql)
+## 第 48 步举报受理
+
+- Play 表单绑定页面所见版本，提交时核对公开指针。事务按提交者串行校验限额，按提交者、版本和原因去重。[举报服务](../apps/web/src/games/reports.ts) · [迁移](../apps/web/drizzle/0019_game-reports.sql)
