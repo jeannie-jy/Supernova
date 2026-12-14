@@ -12,7 +12,7 @@
 | 业务数据 | PostgreSQL、Drizzle ORM 和 SQL 迁移 | 作品、版本、生成尝试、审核、用量与互动数据同库。用事务和唯一约束处理并发绑定、重复提交、游玩去重和版本切换。首版通过 `ILIKE`、`pg_trgm` 和标签索引支持搜索筛选。 |
 | 异步执行 | 独立 Node.js Worker、pg-boss | 用 PostgreSQL 排队，支持限并发、到期回收和延迟重试。HTTP 提交返回任务 ID，Create 以短轮询增量读取已持久化的进度和日志。 |
 | Agent 编排 | LangGraph.js `StateGraph`、PostgreSQL checkpointer | 用显式节点和条件边组织多个 Agent，支持从任务尝试的检查点恢复，并保留有限次测试修复循环。 |
-| 模型与审核 | Responses API、OpenAI Moderation API、阿里云百炼 DashScope | GPT-6.2 Sol 处理素材、策划和规则。百炼万相生成角色、道具和背景，千问 ASR 转写视频音轨。文本、图片及视频采样结果走审核，判断不确定时进入人工队列。 |
+| 模型与审核 | Responses API、阿里云百炼 DashScope、阿里云内容安全 | GPT-6.2 Sol 处理素材、策划和规则。百炼万相生成角色、道具和背景，千问 ASR 转写视频音轨。阿里云内容安全检查文本、图片和视频抽帧。 |
 | 上传与对象存储 | AWS SDK for JavaScript v3、S3 兼容接口。本地 MinIO，线上优先托管 S3 兼容存储 | 浏览器用短时签名上传到私有区域，服务端在入队前确认对象归属与实际格式。文件可用原生文本读取和 PDF.js 提取文本，图片用 Sharp 规范化，视频用 FFmpeg/ffprobe 提取关键帧和音轨。对有声视频可转写后纳入素材理解与审核。 |
 | 测试与观测 | Vitest、Playwright、Pino | 测图节点输入输出、任务恢复、端到端发布和 Play 网络来源。结构化日志以任务、尝试、节点和作品版本关联，平台数据库保存面向用户的进度与成本。 |
 | 部署 | pnpm workspace、Docker Compose、Linux 长驻容器、Caddy | 本地一键启动 Web、Worker、PostgreSQL、MinIO 和运行域服务。真实试用将 Web 和 Worker 独立运行，可使用托管 PostgreSQL 与对象存储。应用域与游戏运行域使用独立源。 |

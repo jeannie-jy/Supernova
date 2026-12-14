@@ -1,14 +1,14 @@
 # 第 52 步 · 生成成本测量
 
-已实测文字收集和带参考图的平台跳跃，两者均通过私有预览。生图与转写已接入百炼，等待配置 Key 后实测。试用人数、每人每月成功生成次数及预算待确认。
+已实测文字收集、带参考图的平台跳跃和带语音 MP4 的生成，三类任务均通过私有预览。内容安全费用、试用人数、每人每月成功生成次数及预算待确认。
 
 ## 配置百炼
 
-在项目根目录的本地 `.env` 填写 `DASHSCOPE_API_KEY`。如使用北京地域业务空间专属域名，再填写 `DASHSCOPE_WORKSPACE_ID`。Worker 使用这个 Key 调用两种模型。`OPENAI_API_KEY` 用于输入和发布审核，公司 Responses 网关凭据用于文字和视觉。更新配置后重建 Worker。[环境变量示例](../.env.example) · [创建百炼 API Key](https://help.aliyun.com/zh/model-studio/get-api-key)
+在项目根目录的本地 `.env` 填写 `DASHSCOPE_API_KEY`。如使用北京地域业务空间专属域名，再填写 `DASHSCOPE_WORKSPACE_ID`。填写 `ALIBABA_CLOUD_ACCESS_KEY_ID` 和 `ALIBABA_CLOUD_ACCESS_KEY_SECRET` 接入阿里云内容安全，公司 Responses 网关凭据用于文字和视觉。使用这三组配置时，`OPENAI_API_KEY` 可留空。更新配置后重建 Worker。[环境变量示例](../.env.example) · [创建百炼 API Key](https://help.aliyun.com/zh/model-studio/get-api-key)
 
 ## 采样
 
-1. 配置试用环境的 `OPENAI_API_KEY`，从模型提供方价目表核对实际模型的价格，填写 `GENERATION_PRICING_JSON`。价目表中的费率以纳美元为单位，`input`、`cached`、`output`、`imageInput`、`imageOutput` 和 `audioInput` 按 token 计价，`second` 按秒计价。记录价目表来源和版本。
+1. 配置试用环境的供应商凭据，从模型提供方价目表核对实际模型的价格，填写 `GENERATION_PRICING_JSON`。价目表中的费率以纳美元为单位，`input`、`cached`、`output`、`imageInput`、`imageOutput` 和 `audioInput` 按 token 计价，`second` 按秒计价。记录价目表来源和版本。百炼生图、转写按 CNY 记入账本。内容安全调用的金额待按阿里云账单核对。
 2. 创建至少三类独立任务并保留任务 ID。使用文字生成短局收集游戏、使用参考图生成平台跳跃游戏，以及使用有声 MP4 并要求 AI 生成图片的游戏。通过私有预览验收成功产物。
 3. 在试用范围内加入可恢复失败和重试样本。记录产生费用的失败任务，重试沿用原任务 ID。将所有符合口径的任务列入同一次汇总。
 4. 在可访问相同 PostgreSQL 的终端运行 `pnpm --filter @supernova/worker measure:cost <人数> <每人每月成功次数> <任务 ID> [更多任务 ID]`。Compose 环境可在 Worker 容器内运行该命令。
@@ -36,6 +36,8 @@
 五个样本均已结束。汇总包含两个成功任务、三个失败任务及其自动重试，已知总额为 USD 0.049382，另有十二笔待核对调用。按 20 人、每人每月 10 次成功生成估算，已知费用折算约 USD 4.94/月。该金额是当前样本的估算下限，月预算需补齐生图、转写和重试成功后的用量再确认。
 
 OpenAI 审核可用。生图和转写 API 均返回 `429 credit_balance_exhausted`。公司网关的 Responses 生图工具返回 `403 permission_error`，提示当前权限组未启用。直连生图返回 `404 model_not_found`，转写路由返回 `404`。当前凭据可见的模型列表无生图或转写模型。取得可用权限和凭据后，重试有声任务并核对完整账本。
+
+切换百炼和阿里云内容安全后，有声 MP4 样本 `fb0335b1-57bf-4bf8-a12d-f371a2919ac8` 完成转写、生图、私有预览和本地自动发布。任务记录三张图及两次三秒转写，共 CNY 0.60132，Sol 调用估算 USD 0.015316，另有八笔生成阶段审核调用的金额待核对。
 
 ## 限额
 

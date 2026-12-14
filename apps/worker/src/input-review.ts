@@ -87,7 +87,3 @@ export function createInputReview(pool: Pool, moderate: InputModerator, load: At
     return decision;
   };
 }
-
-export function inputReviewStage(pool: Pool, client: OpenAI, load: AttachmentLoader) {
-  return createInputReview(pool, (input, signal) => moderateInput(client, input, signal), load);
-}

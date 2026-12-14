@@ -9,8 +9,9 @@ import { gameGenerationStage } from "./game-generation.js";
 import { gameImagesStage } from "./game-images.js";
 import { gamePlanningStage } from "./game-planning.js";
 import { gameTestStage } from "./game-test.js";
+import { greenModerator } from "./green-moderation.js";
 import { startGenerationConsumer } from "./generation-consumer.js";
-import { inputReviewStage, moderateInput } from "./input-review.js";
+import { createInputReview, moderateInput, type InputModerator } from "./input-review.js";
 import { startPublicationConsumer } from "./publication-consumer.js";
 import { budgetedModelFetch } from "./model-budget.js";
 import { createArtifactStore } from "./version-artifacts.js";
@@ -23,14 +24,23 @@ export async function startGenerationPipeline(pool: Pool) {
     throw new Error("The Responses provider requires both a base URL and an API key.");
   }
   const dashscopeKey = process.env.DASHSCOPE_API_KEY;
-  if ((responsesBaseURL || dashscopeKey) && !OPENAI_API_KEY) {
-    throw new Error("Generation requires OPENAI_API_KEY for moderation.");
+  const greenId = process.env.ALIBABA_CLOUD_ACCESS_KEY_ID;
+  const greenSecret = process.env.ALIBABA_CLOUD_ACCESS_KEY_SECRET;
+  if (Boolean(greenId) !== Boolean(greenSecret)) {
+    throw new Error("Alibaba Cloud moderation requires both parts of the RAM AccessKey.");
   }
-  if (!OPENAI_API_KEY) return;
+  if (!OPENAI_API_KEY && !responsesApiKey && !dashscopeKey && !greenId) return;
+  if (!OPENAI_API_KEY && !(responsesApiKey && dashscopeKey && greenId && greenSecret)) {
+    throw new Error("Generation requires credentials for Responses, media and moderation.");
+  }
   if (!S3_ENDPOINT || !S3_BUCKET || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY || !GAME_CHECK_URL) {
     throw new Error("Generation requires storage and game checker configuration.");
   }
-  const openai = new OpenAI({ apiKey: OPENAI_API_KEY, timeout: 45_000, maxRetries: 0, fetch: budgetedModelFetch(pool) });
+  const openai = new OpenAI({
+    apiKey: OPENAI_API_KEY || responsesApiKey,
+    baseURL: OPENAI_API_KEY ? undefined : responsesBaseURL,
+    timeout: 45_000, maxRetries: 0, fetch: budgetedModelFetch(pool),
+  });
   const responses = responsesBaseURL && responsesApiKey
     ? openai.withOptions({ baseURL: responsesBaseURL, apiKey: responsesApiKey })
     : openai;
@@ -42,13 +52,15 @@ export async function startGenerationPipeline(pool: Pool) {
   });
   const store = createArtifactStore(storage, S3_BUCKET);
   const media = dashscopeKey ? dashscopeMedia(pool, dashscopeKey, process.env.DASHSCOPE_WORKSPACE_ID) : undefined;
+  const green = greenId && greenSecret ? greenModerator(pool, greenId, greenSecret) : undefined;
+  const moderate: InputModerator = green ?? ((input, signal) => moderateInput(openai, input, signal));
   const load = attachmentLoader(pool, openai, storage, S3_BUCKET, media?.transcribe);
   const handlers = {
-    review_input: inputReviewStage(pool, openai, load),
+    review_input: createInputReview(pool, moderate, load),
     understand_assets: assetUnderstandingStage(pool, responses, load),
     plan_game: gamePlanningStage(pool, responses),
     generate_game: gameGenerationStage(pool, responses),
-    generate_images: gameImagesStage(pool, openai, store, media?.image),
+    generate_images: gameImagesStage(pool, openai, store, media?.image, moderate),
     test_game: gameTestStage(pool, store, responses, GAME_CHECK_URL),
     register_version: finalizeGameStage(pool, store),
   };
@@ -64,6 +76,6 @@ export async function startGenerationPipeline(pool: Pool) {
   await startGenerationConsumer(pool, boss, (stage, id, signal, leaseGeneration, context) =>
     stage === "queued" || stage === "build_game" ? Promise.resolve() :
       handlers[stage](stage, id, signal, leaseGeneration, context), { requireVersion: true });
-  const publicationReviewer = new OpenAI({ apiKey: OPENAI_API_KEY, timeout: 45_000, maxRetries: 0 });
-  await startPublicationConsumer(pool, boss, store, (input, signal) => moderateInput(publicationReviewer, input, signal));
+  const publicationReviewer = openai.withOptions({ fetch: globalThis.fetch });
+  await startPublicationConsumer(pool, boss, store, green ?? ((input, signal) => moderateInput(publicationReviewer, input, signal)));
 }

@@ -57,6 +57,7 @@ export function createGameImages(pool: Pool, store: ObjectStore, generate: Gener
 export function gameImagesStage(
   pool: Pool, client: OpenAI, store: ObjectStore,
   generateImage?: (prompt: string, signal?: AbortSignal) => Promise<Uint8Array>,
+  moderate: InputModerator = (input, signal) => moderateInput(client, input, signal),
 ) {
   return createGameImages(pool, store, async (request, signal) => {
     const prompt = `Create one 2D game ${request.role} image. The following describes the artwork. ${request.description}`;
@@ -72,7 +73,7 @@ export function gameImagesStage(
     const image = response.data?.[0]?.b64_json;
     if (!image) throw new GenerationFailure("invalid_generated_image");
     return Buffer.from(image, "base64");
-  }, (input, signal) => moderateInput(client, input, signal));
+  }, moderate);
 }
 
 export async function readApprovedImages(pool: Pool, store: ObjectStore, attemptId: string, revision = 0) {

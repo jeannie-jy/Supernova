@@ -57,7 +57,7 @@ export function dashscopeMedia(pool: Pool, apiKey: string, workspaceId?: string,
       const image = output?.find((item) => item.image)?.image;
       const url = image ? URL.parse(image) : null;
       if (!url || url.protocol !== "https:" || url.username || url.password || url.port ||
-        !/^[a-z0-9-]+\.oss-cn-beijing\.aliyuncs\.com$/.test(url.hostname)) {
+        !/^[a-z0-9-]+\.oss-(?:cn-beijing|accelerate)\.aliyuncs\.com$/.test(url.hostname)) {
         throw new GenerationFailure("invalid_generated_image");
       }
       const response = await request(url, {

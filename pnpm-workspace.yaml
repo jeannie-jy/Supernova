@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  '@alicloud/openapi-core': false
   esbuild: true
 minimumReleaseAgeExclude:
   - pg-boss@12.42.0

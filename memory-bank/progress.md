@@ -320,6 +320,8 @@ npm.cmd exec --package=pnpm@11.25.0 -- pnpm test:e2e
 
 ## 第 52 步 · 测算准备
 
+- 阿里云内容安全已接管输入、生成素材和发布审核。Worker 在官方 `OPENAI_API_KEY` 为空时通过工作区构建、10 项单元测试，以及纯文字和带语音 MP4 的生成、私有预览和自动发布验收。多模态样本的审核金额仍待按阿里云账单核对。[样本与费用](./cost-measurement.md)
+
 - 已接入北京地域阿里云百炼。万相 `wan2.6-t2i` 生图，千问 `qwen3-asr-flash` 转写。Worker 构建、Vitest、Compose 配置和模拟百炼响应检查通过。等待配置百炼 Key 后补测真实 API 和完整月预算。[接入与测量](./cost-measurement.md)
 
 - 已接通公司 Responses 网关的 `gpt-6.2-sol`，通过真实纯文字收集和参考图平台跳跃的生成与私有预览。Worker 构建通过，Vitest 10 项通过。生图与转写因 OpenAI 项目余额耗尽等待补测，月预算待确认。[样本与费用](./cost-measurement.md)
