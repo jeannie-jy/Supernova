@@ -235,3 +235,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 43 步发布资料
 
 - 发布表单以版本的策划结果和已登记图片作为默认值。提交时锁定作品、递增发布修订并保存资料快照。所有者可读取最新版申请及审核原因。[发布资料服务](../apps/web/src/games/publication.ts)
+
+## 第 44 步发布审核与公开版本
+
+- 发布 Worker 校验 manifest 与各资源的摘要，审核公开文字和图片。提交决定时锁定作品和申请并核对发布修订号。[发布审核](../apps/worker/src/publication-consumer.ts)
+- 已批准的封面使用当前公开版本的资源索引签发访问地址。[资源授权](../apps/web/src/games/artifact-access.ts)

@@ -1,6 +1,7 @@
 import { PgBoss } from "pg-boss";
 
 export const generationQueue = "game-generation";
+export const publicationQueue = "game-publication";
 
 export function createGenerationBoss(migrate = false) {
   const boss = new PgBoss({

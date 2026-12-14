@@ -20,3 +20,4 @@ export {
   type GameManifest,
   type GameRules,
 } from "./game-contract.js";
+export { publicationMetadata } from "./publication.js";

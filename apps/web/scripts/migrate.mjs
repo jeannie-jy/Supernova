@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
-import { createGenerationBoss, generationQueue } from "../src/generation/queue.ts";
+import { createGenerationBoss, generationQueue, publicationQueue } from "../src/generation/queue.ts";
 
 const pool = new Pool({
   host: process.env.DATABASE_HOST,
@@ -16,6 +16,7 @@ try {
   try {
     await boss.start();
     await boss.createQueue(generationQueue);
+    await boss.createQueue(publicationQueue);
   } finally {
     await boss.stop();
   }

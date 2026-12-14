@@ -1,16 +1,13 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { publicationMetadata } from "@supernova/shared";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
 import { db } from "../db";
 import { games, gameVersions, generationStageResults, publicationRequests } from "../db/schema";
+import { publicationQueue } from "../generation/queue";
+import { getBoss } from "../generation/submit";
 
-export const publicationMetadata = z.object({
-  title: z.string().trim().min(1).max(80),
-  description: z.string().trim().min(1).max(800),
-  tags: z.array(z.string().trim().min(1).max(24)).max(8),
-  instructions: z.string().trim().min(1).max(500),
-  coverAssetId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).nullable(),
-  allowRemix: z.boolean(),
-});
+export { publicationMetadata };
 
 const imageResources = z.array(z.object({ id: z.string().optional(), mediaType: z.string() })).catch([]);
 const planned = z.object({ plan: z.object({ title: z.string(), premise: z.string(), mode: z.string() }) });
@@ -47,6 +44,7 @@ function coverOptions(index: unknown) {
 export async function submitPublication(
   userId: string, gameId: string, versionId: string, metadata: z.infer<typeof publicationMetadata>,
 ) {
+  const boss = await getBoss();
   return db.transaction(async (tx) => {
     const [game] = await tx.select({ revision: games.publicationRevision, visibility: games.visibility })
       .from(games).where(and(eq(games.id, gameId), eq(games.ownerId, userId))).for("update");
@@ -59,9 +57,13 @@ export async function submitPublication(
     await tx.update(publicationRequests).set({ status: "superseded" }).where(and(
       eq(publicationRequests.gameId, gameId), inArray(publicationRequests.status, ["pending", "checking", "needs_review"]),
     ));
-    await tx.insert(publicationRequests).values({
+    const [request] = await tx.insert(publicationRequests).values({
       gameId, versionId, submittedBy: userId, metadataSnapshot: metadata, publicationRevision: revision,
+    }).returning({ id: publicationRequests.id });
+    const job = await boss.send(publicationQueue, { requestId: request.id }, {
+      id: request.id, retryLimit: 3, retryDelay: 15, retryBackoff: true, db: fromDrizzle(tx, sql),
     });
+    if (!job) throw new Error("Publication queue did not accept the request.");
     return true;
   });
 }

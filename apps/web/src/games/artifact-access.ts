@@ -129,6 +129,25 @@ const exchange = z.object({
 });
 const savedResources = z.array(z.object({ path: z.string() }));
 
+export async function publishedCover(gameId: string, versionId: string) {
+  if (!start.safeParse({ gameId, versionId }).success) return undefined;
+  const [edition] = await db.select({
+    metadata: games.publishedMetadata, resources: gameVersions.resourceIndex,
+  }).from(games).innerJoin(gameVersions, and(
+    eq(gameVersions.gameId, games.id), eq(gameVersions.id, games.currentPublishedVersionId),
+  )).where(and(eq(games.id, gameId), eq(games.visibility, "published"), eq(gameVersions.id, versionId)));
+  if (!edition) return undefined;
+  const id = z.object({ coverAssetId: z.string() }).safeParse(edition.metadata).data?.coverAssetId;
+  const resource = z.array(z.object({
+    id: z.string().optional(), path: z.string(), mediaType: z.string(),
+  })).safeParse(edition.resources).data?.find((item) => item.id === id &&
+    /^assets\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(item.path) &&
+    ["image/png", "image/jpeg", "image/webp"].includes(item.mediaType));
+  if (!id || !resource) return undefined;
+  const [url] = await signObjects([`games/${gameId}/versions/${versionId}/${resource.path}`]);
+  return url;
+}
+
 export async function exchangeArtifactAccess(input: unknown) {
   const request = exchange.safeParse(input);
   if (!request.success) return undefined;

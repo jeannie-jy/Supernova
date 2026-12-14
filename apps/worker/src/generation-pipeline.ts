@@ -9,7 +9,8 @@ import { gameImagesStage } from "./game-images.js";
 import { gamePlanningStage } from "./game-planning.js";
 import { gameTestStage } from "./game-test.js";
 import { startGenerationConsumer } from "./generation-consumer.js";
-import { inputReviewStage } from "./input-review.js";
+import { inputReviewStage, moderateInput } from "./input-review.js";
+import { startPublicationConsumer } from "./publication-consumer.js";
 import { budgetedModelFetch } from "./model-budget.js";
 import { createArtifactStore } from "./version-artifacts.js";
 
@@ -49,4 +50,6 @@ export async function startGenerationPipeline(pool: Pool) {
   await startGenerationConsumer(pool, boss, (stage, id, signal, leaseGeneration, context) =>
     stage === "queued" || stage === "build_game" ? Promise.resolve() :
       handlers[stage](stage, id, signal, leaseGeneration, context), { requireVersion: true });
+  const publicationReviewer = new OpenAI({ apiKey: OPENAI_API_KEY, timeout: 45_000, maxRetries: 0 });
+  await startPublicationConsumer(pool, boss, store, (input, signal) => moderateInput(publicationReviewer, input, signal));
 }

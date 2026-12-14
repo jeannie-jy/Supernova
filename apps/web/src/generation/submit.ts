@@ -59,7 +59,7 @@ export function generationLimits() {
 }
 
 let bossConnection: Promise<PgBoss> | undefined;
-function getBoss() {
+export function getBoss() {
   if (!bossConnection) {
     const boss = createGenerationBoss();
     bossConnection = boss.start().catch(async (error) => {
