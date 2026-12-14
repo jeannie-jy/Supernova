@@ -66,3 +66,9 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [事务邮件模块](../apps/web/src/auth/mail.ts) 使用配置的应用来源生成链接，通过 SMTP 发送。Compose 的本地收件服务为 Mailpit。
 - [邮箱验证模块](../apps/web/src/auth/email-verification.ts) 使用用户行锁串行化签发与消费。令牌仅存摘要，有效期 24 小时，每个账号至少间隔一分钟才能重发。[数据库迁移](../apps/web/drizzle/0002_email-verification.sql)
 - 验证链接打开确认页，通过表单提交消费令牌。Create 使用数据库查得的邮箱验证状态决定展示验证入口或已验证状态。[验证页面](../apps/web/app/verify-email/page.tsx) · [Create](../apps/web/app/create/page.tsx)
+
+## 第 07 步密码重置与会话撤销
+
+- 邮箱验证与密码重置共用签发与消费规则，各自使用用途标记和有效期。账号行锁串行化同一账号的邮件令牌操作。[邮件令牌模块](../apps/web/src/auth/email-tokens.ts)
+- 更新 Argon2id 哈希、消费重置令牌和撤销站内会话在同一事务执行。密码登录在签发会话前持有同一账号行锁，再确认已校验的密码哈希仍然有效。[密码重置模块](../apps/web/src/auth/password-reset.ts) · [会话模块](../apps/web/src/auth/session.ts)
+- 密码重置申请和填写新密码分别在独立页面完成。[忘记密码](../apps/web/app/forgot-password/page.tsx) · [重置密码](../apps/web/app/reset-password/page.tsx)

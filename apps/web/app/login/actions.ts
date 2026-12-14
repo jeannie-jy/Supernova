@@ -26,7 +26,9 @@ export async function login(_previous: string, form: FormData): Promise<string> 
     return "邮箱或密码错误。";
   }
 
-  await startSession(account.id);
+  if (!(await startSession(account.id, account.passwordHash))) {
+    return "邮箱或密码错误。";
+  }
   redirect(loginReturnPath(form.get("next")));
 }
 
