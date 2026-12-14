@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { manifestSchema } from "@supernova/shared";
 import { z } from "zod";
+import styles from "./player.module.css";
 
 const accessSchema = z.object({
   gameId: z.string(),
@@ -41,9 +42,9 @@ const messages = {
 type Status = keyof typeof messages;
 
 export function GamePlayer({
-  gameId, versionId, runtimeOrigin,
+  gameId, versionId, runtimeOrigin, instructions, options,
 }: {
-  gameId: string; versionId?: string; runtimeOrigin: string;
+  gameId: string; versionId?: string; runtimeOrigin: string; instructions?: string; options?: ReactNode;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef<MessagePort | undefined>(undefined);
@@ -188,7 +189,7 @@ export function GamePlayer({
 
   function restart() {
     stopLoading();
-    if (!versionId && (status === "won" || status === "lost")) {
+    if (!versionId && (status === "ready" || status === "won" || status === "lost")) {
       playSession.current = null;
       try { sessionStorage.removeItem(sessionKey); } catch {}
     }
@@ -201,24 +202,30 @@ export function GamePlayer({
   const ended = status === "won" || status === "lost";
 
   return (
-    <section aria-label="游戏播放器">
-      <p role="status">{messages[status]}</p>
-      {score !== undefined && <p>分数 {score}</p>}
-      {failed && <button type="button" onClick={restart}>重试</button>}
-      {ended && <button type="button" onClick={restart}>重新开始</button>}
-      <p><Link href="/">返回首页</Link></p>
-      {mounted && <iframe
-        key={run}
-        ref={frame}
-        title="Supernova 游戏"
-        src={runner.href}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-        hidden={failed}
-        onLoad={load}
-        width="100%"
-        height="520"
-      />}
+    <section aria-label="游戏播放器" className={styles.layout}>
+      <div className={styles.viewport}>
+        {mounted && <iframe key={run} ref={frame} title="Supernova 游戏" src={runner.href}
+          sandbox="allow-scripts" referrerPolicy="no-referrer" hidden={failed} onLoad={load} />}
+        <div className={status === "ready" ? "sr-only" : styles.overlay}>
+          <div className={styles.overlayContent}>
+            <p role="status">{messages[status]}</p>
+            {failed && status !== "unavailable" && <button className="btn-primary" type="button" onClick={restart}>重试</button>}
+            {failed && <Link href="/" className="btn">返回首页</Link>}
+          </div>
+        </div>
+        {score !== undefined && <span className={styles.score}>分数 {score}</span>}
+      </div>
+      <aside className="stack" aria-label="游玩说明和选项">
+        <div className="panel stack">
+          <h2>键盘操作</h2>
+          <p className={styles.instructions}>{instructions || "使用键盘操作，具体按键请查看游戏内提示。"}</p>
+        </div>
+        <div className="panel panel-soft stack">
+          <h2>{versionId ? "版本操作" : "游玩选项"}</h2>
+          <button type="button" disabled={!ended && status !== "ready"} onClick={restart}>重新开始</button>
+          {options}
+        </div>
+      </aside>
     </section>
   );
 }

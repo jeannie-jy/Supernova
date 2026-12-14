@@ -1,8 +1,13 @@
-import { PublicPlayer } from "../../../src/games/public-player";
-import styles from "../../../src/games/catalog.module.css";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { currentUser } from "../../../src/auth/session";
 import { findPublishedGame } from "../../../src/games/catalog";
+import { GameCover } from "../../../src/games/catalog-card";
+import { PublicPlayer } from "../../../src/games/public-player";
+import { ReportDialog } from "../../../src/games/report-dialog";
 import { reportGame, reportReasons } from "../../../src/games/reports";
+import styles from "../../../src/games/player.module.css";
+import { SiteHeader } from "../../../src/ui/site-header";
 
 const messages: Record<string, string> = {
   sent: "举报已受理。", duplicate: "你已经就此原因举报过该版本。",
@@ -14,34 +19,49 @@ export default async function PlayPage({ params, searchParams }: {
   params: Promise<{ gameId: string }>;
   searchParams: Promise<{ report?: string }>;
 }) {
-  const { gameId } = await params;
+  const [{ gameId }, { report }, user] = await Promise.all([params, searchParams, currentUser()]);
   const game = await findPublishedGame(gameId);
   const versionId = game?.currentVersion;
-  const { report } = await searchParams;
   async function send(form: FormData) {
     "use server";
     if (!versionId) return;
     const result = await reportGame(gameId, versionId, { reason: form.get("reason"), description: form.get("description") });
     redirect(`/play/${gameId}?report=${result}#report`);
   }
+
   return (
-    <main className={styles.page}>
-      <h1>{game?.title ?? "Play"}</h1>
-      {game?.instructions && <p>{game.instructions}</p>}
-      {versionId ? <PublicPlayer gameId={gameId} runtimeOrigin={process.env.RUNTIME_ORIGIN ?? "http://127.0.0.1:8080"} /> :
-        <p role="status">游戏暂不可用</p>}
-      {report && Object.hasOwn(messages, report) && <p role="status">{messages[report]}</p>}
-      {versionId && <details id="report" open={Boolean(report)}>
-        <summary>举报游戏</summary>
-        <form action={send}>
-          <label htmlFor="report-reason">举报原因</label>
-          <select id="report-reason" name="reason">
-            {Object.entries(reportReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <p><label>补充说明 <textarea name="description" maxLength={500} /></label></p>
-          <button type="submit">提交举报</button>
-        </form>
-      </details>}
-    </main>
+    <>
+      <SiteHeader signedIn={Boolean(user)} />
+      <main className="shell">
+        <nav aria-label="返回链接" className="actions">
+          <Link href="/" className="back-link">← 返回首页</Link>
+          {game && <Link className="back-link" href={`/games/${gameId}`}>游戏详情</Link>}
+        </nav>
+        <div className="page-heading">
+          <h1>{game?.title ?? "游戏暂不可用"}</h1>
+          {game && <p>{game.author} 发布 · {game.plays.toLocaleString("zh-CN")} 次游玩</p>}
+        </div>
+        <div id="report" className="stack">
+          {report && Object.hasOwn(messages, report) && (
+            <p className={`notice ${report === "sent" ? "" : "notice-error"}`} role="status">{messages[report]}</p>
+          )}
+          {game && versionId ? (
+            <PublicPlayer gameId={gameId} runtimeOrigin={process.env.RUNTIME_ORIGIN ?? "http://127.0.0.1:8080"}
+              instructions={game.instructions ?? undefined} cover={<GameCover game={game} eager />}
+              options={<ReportDialog title={game.title}>
+                <form className="stack report-form" action={send} id="report-form">
+                  <fieldset className={styles.reasons}>
+                    <legend>举报原因</legend>
+                    {Object.entries(reportReasons).map(([value, label]) => (
+                      <label key={value}><input type="radio" name="reason" value={value} required />{label}</label>
+                    ))}
+                  </fieldset>
+                  <label className="field">补充说明（选填）<textarea name="description" maxLength={500} rows={3} /></label>
+                </form>
+              </ReportDialog>} />
+          ) : <p className="panel" role="status">该游戏暂不可游玩。</p>}
+        </div>
+      </main>
+    </>
   );
 }

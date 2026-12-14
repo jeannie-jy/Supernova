@@ -287,3 +287,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## Bento Web 界面 · 账号
 
 - 登录、注册及邮件流程共用账号布局。账号设置呈现当前会话的邮箱验证和第三方绑定状态，表单沿用原有操作及回跳规则。[账号布局](../apps/web/src/ui/auth-layout.tsx) · [账号设置](../apps/web/app/settings/account/page.tsx)
+
+## Bento Web 界面 · 游玩
+
+- 公开游玩与私有预览共用播放器分栏，显示加载、失败、结束和重开状态。公开游玩在移动设备展示封面与键盘提示，举报弹窗沿用当前公开版本的服务端表单。[播放器](../apps/web/src/games/player.tsx) · [设备提示](../apps/web/src/games/public-player.tsx) · [举报弹窗](../apps/web/src/games/report-dialog.tsx)

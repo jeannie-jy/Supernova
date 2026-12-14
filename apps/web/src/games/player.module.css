@@ -1,0 +1,26 @@
+.layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); align-items: start; }
+.layout h2 { font-size: 20px; }
+.viewport {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 300px;
+  overflow: hidden;
+  background: #172443;
+  border-radius: var(--radius);
+}
+.viewport iframe { position: absolute; inset: 0; border: 0; width: 100%; height: 100%; }
+.overlay { display: grid; place-items: center; position: absolute; inset: 0; background: #111827d9; color: white; }
+.overlayContent { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 12px; text-align: center; }
+.overlayContent p { width: 100%; font-weight: 700; font-size: 24px; margin-bottom: 8px; }
+.overlayContent .btn, .overlayContent button { color: var(--text); }
+.score { position: absolute; top: 12px; left: 12px; padding: 4px 12px; color: white; background: #172443; border-radius: 6px; pointer-events: none; }
+.instructions { white-space: pre-wrap; }
+.mobile img { border-radius: var(--radius); }
+.dialog { width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); color: var(--text); }
+.dialog::backdrop { background: #11182793; }
+.reportActions { justify-content: flex-end; }
+.reasons { border: none; padding: 0; margin: 0; }
+.reasons legend { font-weight: 700; margin-bottom: 4px; }
+.reasons label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.reportDescription { margin-block: 8px 16px; }
+@media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); } }
