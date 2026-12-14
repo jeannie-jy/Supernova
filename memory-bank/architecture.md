@@ -283,3 +283,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)
+
+## Bento Web 界面 · 账号
+
+- 登录、注册及邮件流程共用账号布局。账号设置呈现当前会话的邮箱验证和第三方绑定状态，表单沿用原有操作及回跳规则。[账号布局](../apps/web/src/ui/auth-layout.tsx) · [账号设置](../apps/web/app/settings/account/page.tsx)

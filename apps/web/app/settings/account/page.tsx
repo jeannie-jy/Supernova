@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import Link from "next/link";
+import { SiteHeader } from "../../../src/ui/site-header";
 import { requireUser } from "../../../src/auth/session";
 import { db } from "../../../src/db";
 import { oauthIdentities } from "../../../src/db/schema";
@@ -27,23 +28,39 @@ export default async function AccountSettingsPage({
   ];
 
   return (
-    <main>
-      <h1>账号设置</h1>
-      <nav aria-label="账号"><Link href="/favorites">我的收藏</Link></nav>
-      {oauth && Object.hasOwn(results, oauth) && <p role="status">{results[oauth]}</p>}
-      <ul>
+    <>
+      <SiteHeader signedIn />
+      <main className="shell">
+        <div className="page-heading"><h1>账号设置</h1><p>查看邮箱验证状态和第三方账号绑定。</p></div>
+        <div className="split account-layout">
+          <section className="panel panel-soft stack">
+            <h2>{user.displayName ?? "个人资料"}</h2>
+            <p className="meta">{user.email ?? "未关联邮箱"}</p>
+            {user.email && <div><span className={`badge ${user.emailVerifiedAt ? "badge-success" : "badge-warning"}`}>
+              {user.emailVerifiedAt ? "邮箱已验证" : "邮箱待验证"}
+            </span></div>}
+            <Link className="btn" href="/favorites">我的收藏</Link>
+          </section>
+          <section className="panel stack">
+            <h2>第三方账号</h2>
+            <p className="meta">绑定后可用对应的第三方账号登录。</p>
+            {oauth && Object.hasOwn(results, oauth) && <p className="notice" role="status">{results[oauth]}</p>}
+            <ul className="account-providers">
         {providers.map(({ id, label, enabled }) => (
-          <li key={id}>
+          <li key={id}><strong>{label}</strong>
             {identities.some((identity) => identity.provider === id) ? (
-              <span>{label} 已绑定</span>
+              <span className="badge badge-success">{label} 已绑定</span>
             ) : enabled ? (
               <form action={`/auth/oauth/${id}/start`} method="post">
-                <button type="submit">绑定 {label}</button>
+                <button className="btn-primary" type="submit">绑定 {label}</button>
               </form>
             ) : <span>{label} 暂不可用</span>}
           </li>
         ))}
-      </ul>
-    </main>
+            </ul>
+          </section>
+        </div>
+      </main>
+    </>
   );
 }

@@ -155,3 +155,20 @@ button:disabled { cursor: not-allowed; background: #f0e8dd; color: #685e55; }
   h1 { font-size: 24px; }
   h2 { font-size: 20px; }
 }
+
+
+.auth-layout { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.08fr); gap: 24px; max-width: 1152px; padding-top: 96px; }
+.auth-art { min-height: 600px; border-radius: var(--radius); background: #172443 url("/design/orbit.webp") center / cover; image-rendering: pixelated; }
+.auth-panel { padding: clamp(24px, 4vw, 56px); align-content: center; }
+.auth-panel .page-heading { margin: 0 0 12px; }
+.auth-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.auth-providers:empty { display: none; }
+.auth-field-label { display: flex; justify-content: space-between; gap: 8px; }
+.account-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
+.account-providers { list-style: none; padding: 0; margin: 0; }
+.account-providers li { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 72px; padding-block: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) {
+  .auth-layout, .account-layout { grid-template-columns: minmax(0, 1fr); }
+  .auth-layout { padding-top: 24px; }
+  .auth-art { display: none; }
+}
