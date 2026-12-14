@@ -113,6 +113,11 @@ export const gameVersions = pgTable("game_versions", {
   check("game_versions_manifest_sha256_format", sql`${table.manifestSha256} ~ '^[0-9a-f]{64}$'`),
 ]);
 
+export const gameLikes = pgTable("game_likes", {
+  gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+}, (table) => [primaryKey({ columns: [table.gameId, table.userId] })]);
+
 export const publicationRequests = pgTable("publication_requests", {
   id: uuid("id").defaultRandom().primaryKey(),
   gameId: uuid("game_id").notNull(),

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CatalogGame } from "./catalog";
+import { setGameLike } from "./like-action";
 import styles from "./catalog.module.css";
 
 export function GameCover({ game }: { game: CatalogGame }) {
@@ -8,7 +9,11 @@ export function GameCover({ game }: { game: CatalogGame }) {
   return <img className={styles.cover} src={game.coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />;
 }
 
-export function GameFacts({ game }: { game: CatalogGame }) {
+export function GameFacts({ game, returnTo, signedIn }: {
+  game: CatalogGame;
+  returnTo: string;
+  signedIn: boolean;
+}) {
   return (
     <div className={styles.facts}>
       <span>作者 {game.author}</span>
@@ -17,7 +22,13 @@ export function GameFacts({ game }: { game: CatalogGame }) {
           {new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeZone: "UTC" }).format(game.publishedAt)}
         </time>
       )}
-      <span>点赞 0</span>
+      <span>点赞 {game.likes}</span>
+      {signedIn ? (
+        <form action={setGameLike.bind(null, game.id, returnTo)}>
+          <input type="hidden" name="like" value={game.liked ? "remove" : "add"} />
+          <button type="submit">{game.liked ? "取消点赞" : "点赞"}</button>
+        </form>
+      ) : <Link href={`/login?next=${encodeURIComponent(returnTo)}`}>点赞</Link>}
       <span>游玩 0</span>
       {game.tags.length > 0 && (
         <ul className={styles.tags} aria-label="标签">
@@ -28,12 +39,17 @@ export function GameFacts({ game }: { game: CatalogGame }) {
   );
 }
 
-export function CatalogCard({ game, detailsUrl = `/games/${game.id}` }: { game: CatalogGame; detailsUrl?: string }) {
+export function CatalogCard({ game, detailsUrl, returnTo, signedIn }: {
+  game: CatalogGame;
+  detailsUrl: string;
+  returnTo: string;
+  signedIn: boolean;
+}) {
   return (
     <article className={styles.card}>
       <Link href={detailsUrl} aria-label={`查看 ${game.title}`}><GameCover game={game} /></Link>
       <h3><Link href={detailsUrl}>{game.title}</Link></h3>
-      <GameFacts game={game} />
+      <GameFacts game={game} returnTo={returnTo} signedIn={signedIn} />
       {game.description && <p className={styles.summary}>{game.description}</p>}
       <Link href={`/play/${game.id}`}>直接游玩</Link>
     </article>

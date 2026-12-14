@@ -138,3 +138,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 21 步作品搜索
 
 - 目录在 PostgreSQL 中执行参数化的子串搜索和标签精确匹配。标签选项只提取当前公开作品的字符串标签。首页与详情共用 URL 参数解析和链接生成。[目录查询](../apps/web/src/games/catalog.ts) · [首页](../apps/web/app/page.tsx)
+
+## 第 22 步作品点赞
+
+- 点赞表以作品和用户作为组合主键。首页和详情使用同一查询读取总数与当前用户状态。变更读取当前会话并在事务内检查作品可见性，重复新增按主键去重。[数据库迁移](../apps/web/drizzle/0007_game-likes.sql) · [点赞操作](../apps/web/src/games/like-action.ts) · [目录查询](../apps/web/src/games/catalog.ts)

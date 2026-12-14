@@ -1,5 +1,6 @@
 import { serviceIdentitySchema } from "@supernova/shared";
 import Link from "next/link";
+import { currentUser } from "../src/auth/session";
 import { catalogFilters, catalogUrl, listPublishedGames, listPublishedTags, type CatalogSearchParams } from "../src/games/catalog";
 import { CatalogCard } from "../src/games/catalog-card";
 import styles from "../src/games/catalog.module.css";
@@ -15,8 +16,10 @@ export default async function Home({ searchParams }: {
   const filters = catalogFilters(await searchParams);
   const { page, query, tag } = filters;
   const filtered = Boolean(query || tag);
-  const catalog = await Promise.all([listPublishedGames(filters), listPublishedTags()])
-    .then(([result, tags]) => ({ ...result, tags }))
+  const catalog = await currentUser().then(async (user) => {
+    const [result, tags] = await Promise.all([listPublishedGames(filters, user?.id), listPublishedTags()]);
+    return { ...result, tags, signedIn: Boolean(user) };
+  })
     .catch(() => undefined);
   const tags = catalog?.tags ?? [];
 
@@ -48,7 +51,8 @@ export default async function Home({ searchParams }: {
           <p>暂时无法读取作品。<a href={catalogUrl(filters)}>重试</a></p>
         ) : catalog.games.length ? (
           <div className={styles.grid}>{catalog.games.map((game) => (
-            <CatalogCard key={game.id} game={game} detailsUrl={catalogUrl(filters, `/games/${game.id}`)} />
+            <CatalogCard key={game.id} game={game} detailsUrl={catalogUrl(filters, `/games/${game.id}`)}
+              returnTo={catalogUrl(filters)} signedIn={catalog.signedIn} />
           ))}</div>
         ) : <p>{filtered ? "没有符合条件的作品。" : "暂无公开作品。"}</p>}
         {catalog && (page > 1 || catalog.hasNext) && (

@@ -1,10 +1,10 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
-import { games, users } from "../db/schema";
+import { gameLikes, games, users } from "../db/schema";
 
 export const catalogPageSize = 12;
-const visible = and(
+export const publishedGameCondition = and(
   eq(games.visibility, "published"),
   sql`${games.currentPublishedVersionId} is not null`,
 );
@@ -27,6 +27,7 @@ const selection = {
 
 function withMetadata(row: {
   id: string; author: string; publishedAt: Date | null; metadata: unknown;
+  likes: number; liked: boolean;
 }) {
   const { metadata, ...game } = row;
   const source = metadata && typeof metadata === "object" ? metadata : {};
@@ -34,6 +35,16 @@ function withMetadata(row: {
 }
 
 export type CatalogGame = ReturnType<typeof withMetadata>;
+
+function selectionFor(userId?: string) {
+  return {
+    ...selection,
+    likes: sql<number>`(select count(*) from ${gameLikes} where ${gameLikes.gameId} = ${games.id})`.mapWith(Number),
+    liked: sql<boolean>`exists (
+      select 1 from ${gameLikes} where ${gameLikes.gameId} = ${games.id} and ${gameLikes.userId} = ${userId ?? null}
+    )`,
+  };
+}
 
 export function catalogPageNumber(value: string | string[] | undefined) {
   if (typeof value !== "string" || !/^\d{1,7}$/.test(value)) return 1;
@@ -67,13 +78,13 @@ export async function listPublishedTags() {
     cross join lateral jsonb_array_elements(
       case when jsonb_typeof(${publishedTags}) = 'array' then ${publishedTags} else '[]'::jsonb end
     ) as item(value)
-    where ${visible} and jsonb_typeof(item.value) = 'string' and item.value #>> '{}' <> ''
+    where ${publishedGameCondition} and jsonb_typeof(item.value) = 'string' and item.value #>> '{}' <> ''
     order by tag
   `);
   return result.rows.map(({ tag }) => tag);
 }
 
-export async function listPublishedGames({ page, query, tag }: CatalogFilters) {
+export async function listPublishedGames({ page, query, tag }: CatalogFilters, userId?: string) {
   const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
   const matchesQuery = query ? or(
     sql`${games.publishedMetadata} ->> 'title' ilike ${pattern}`,
@@ -82,19 +93,19 @@ export async function listPublishedGames({ page, query, tag }: CatalogFilters) {
   ) : undefined;
   const matchesTag = tag ? sql`${publishedTags} @> jsonb_build_array(${tag}::text)` : undefined;
 
-  const rows = await db.select(selection).from(games)
+  const rows = await db.select(selectionFor(userId)).from(games)
     .innerJoin(users, eq(games.ownerId, users.id))
-    .where(and(visible, matchesQuery, matchesTag))
+    .where(and(publishedGameCondition, matchesQuery, matchesTag))
     .orderBy(sql`${games.publishedAt} desc nulls last`, desc(games.id))
     .limit(catalogPageSize + 1)
     .offset((page - 1) * catalogPageSize);
   return { games: rows.slice(0, catalogPageSize).map(withMetadata), hasNext: rows.length > catalogPageSize };
 }
 
-export async function findPublishedGame(id: string) {
+export async function findPublishedGame(id: string, userId?: string) {
   if (!z.uuid().safeParse(id).success) return undefined;
-  const [row] = await db.select(selection).from(games)
+  const [row] = await db.select(selectionFor(userId)).from(games)
     .innerJoin(users, eq(games.ownerId, users.id))
-    .where(and(visible, eq(games.id, id)));
+    .where(and(publishedGameCondition, eq(games.id, id)));
   return row ? withMetadata(row) : undefined;
 }
