@@ -1,4 +1,5 @@
 import { requireUser } from "../../src/auth/session";
+import { CreateComposer } from "./composer";
 import { logout } from "../login/actions";
 import { resendVerification } from "../verify-email/actions";
 
@@ -28,6 +29,7 @@ export default async function CreatePage({
           {verificationMessage && <p role="status">{verificationMessage}</p>}
         </>
       )}
+      {(user.emailVerifiedAt || user.hasOAuthIdentity) && <CreateComposer />}
       <form action={logout}><button type="submit">退出登录</button></form>
     </main>
   );

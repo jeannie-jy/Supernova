@@ -154,3 +154,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 25 步私有上传
 
 - 上传登记为当前用户创建私有对象键并签发有效期五分钟的 PUT 地址，绑定内容类型、大小及 SHA-256。完成确认通过内网读取对象，核验归属和实际字节，再将状态更新为 ready 或 rejected。后续解析负责完整解码及媒体时长核验。[上传服务](../apps/web/src/uploads/service.ts) · [格式与限额](../packages/shared/src/attachments.ts) · [迁移](../apps/web/drizzle/0010_private-uploads.sql)
+
+## 第 26 步多模态输入
+
+- Create 将当前消息及逐附件状态保存在输入组件。附件单独计算 SHA-256、直传存储并请求确认。失败重试复用已取得的上传登记，移除时取消该附件正在进行的请求。[Create 页面](../apps/web/app/create/page.tsx) · [输入组件](../apps/web/app/create/composer.tsx)
