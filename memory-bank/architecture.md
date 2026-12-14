@@ -101,3 +101,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 13 步游戏规则和 manifest 契约
 
 - 共享包定义两类版本化规则及 manifest。分别校验协议版本、资源路径和摘要，再联合校验玩家、背景、道具、障碍或终点引用的必需图像。[共享规则](../packages/shared/src/game-contract.ts) · [契约测试](../packages/shared/tests/game-contract.test.ts)
+
+## 第 14 步俯视角游戏运行时
+
+- Phaser 场景读取经过校验的规则与独立素材地址，用 Arcade Physics 处理移动和碰撞，通过回调提供就绪、分数和赛果。[运行时](../packages/game-runtime/src/runtime.ts)
+- esbuild 将运行时和固定的收集规则打包为单个浏览器模块。manifest 登记模块和 PNG 的大小与摘要。[打包入口](../packages/game-runtime/scripts/pack-sample.mjs) · [样本规则](../packages/game-runtime/samples/collection.json)

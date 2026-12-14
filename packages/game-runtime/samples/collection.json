@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "top-down",
+  "world": {
+    "width": 320,
+    "height": 180
+  },
+  "player": {
+    "x": 38,
+    "y": 90,
+    "speed": 130
+  },
+  "collectibles": [
+    {
+      "x": 108,
+      "y": 90,
+      "points": 1,
+      "assetId": "coin"
+    },
+    {
+      "x": 214,
+      "y": 90,
+      "points": 1,
+      "assetId": "coin"
+    }
+  ],
+  "hazards": [
+    {
+      "x": 38,
+      "y": 28
+    }
+  ],
+  "win": {
+    "type": "score",
+    "target": 2
+  }
+}

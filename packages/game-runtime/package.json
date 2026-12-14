@@ -1,0 +1,14 @@
+{
+  "name": "@supernova/game-runtime",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "pack:sample": "node scripts/pack-sample.mjs"
+  },
+  "dependencies": {
+    "@supernova/shared": "workspace:*",
+    "esbuild": "^0.28.2",
+    "phaser": "3.90.0"
+  }
+}
