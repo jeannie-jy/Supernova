@@ -272,6 +272,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Worker 可通过 `OPENAI_RESPONSES_BASE_URL` 和 `OPENAI_RESPONSES_API_KEY` 为素材理解、策划、生成和测试诊断配置独立的 Responses 网关。输入与发布审核、音频转写和生图继续使用 `OPENAI_API_KEY` 对应的服务。生成请求沿用同一计费账本。[Worker 配置](../apps/worker/src/generation-pipeline.ts) · [Compose](../compose.yaml)
 - 策划 Agent 请求同一层级的结构化字段，并在 Worker 中按玩法还原原有策划结构。策划校验、检查点与后续生成继续使用原有结构。[策划 Agent](../apps/worker/src/game-planning.ts)
+- Web 在提交事务内执行账号每日限额和在途限额。Worker 在发出模型请求前为当前尝试预留一次调用额度，超限时任务以 `quota_exceeded` 结束。三个阈值均可通过 Compose 环境覆盖。[提交限额](../apps/web/src/generation/submit.ts) · [模型限额](../apps/worker/src/model-budget.ts)
 - Worker 的测算命令按任务 ID 读取计费账本，将同一任务的所有尝试计入费用。输出各计费类别、待核对调用及已知成本推算。[测算脚本](../apps/worker/scripts/measure-generation-cost.mjs) · [测算步骤](./cost-measurement.md)
 - Worker 的默认生图模型为 `gpt-image-2.6-flare`。Compose 将文字、视觉、生图和转写的模型配置传给 Worker。[Compose 配置](../compose.yaml)
 - 计费账本支持分别按文本 token、音频 token 或供应商返回的音频时长核算转写调用。[模型计费](../apps/worker/src/model-budget.ts)
