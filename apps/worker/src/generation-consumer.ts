@@ -1,9 +1,10 @@
 import { PgBoss } from "pg-boss";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
+import { Command } from "@langchain/langgraph";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { recordGenerationEvent } from "./generation-events.js";
-import { claimGeneration, finishGeneration, renewGeneration, withTransaction } from "./generation-lease.js";
+import { claimGeneration, finishGeneration, pauseGeneration, renewGeneration, withTransaction } from "./generation-lease.js";
 import { generationWorkflow, type WorkflowStage } from "./generation-workflow.js";
 
 const jobData = z.object({ attemptId: z.uuid() });
@@ -27,8 +28,8 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
       if (!locked) throw new Error("Generation attempt is already held.");
       const claim = await claimGeneration(pool, attemptId);
       if (!claim) {
-        const { rows: [attempt] } = await pool.query("select status from generation_attempts where id = $1", [attemptId]);
-        if (attempt?.status === "running") throw new Error("Generation lease is active.");
+        const { rows: [attempt] } = await pool.query("select status, lease_expires_at from generation_attempts where id = $1", [attemptId]);
+        if (attempt?.status === "running" && attempt.lease_expires_at) throw new Error("Generation lease is active.");
         return;
       }
 
@@ -43,7 +44,7 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
             tx, id, claim.lease_generation, { stage, kind: "started" },
           ));
           if (!started) throw new Error("Generation lease expired.");
-          const decision = await execute(stage, id, signal);
+          const decision = await execute(stage, id, signal, claim.lease_generation);
           const recorded = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "completed" },
           ));
@@ -53,8 +54,17 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
         const config = { configurable: { thread_id: attemptId }, signal: controller.signal, durability: "sync" as const };
         const state = await graph.getState(config);
         const completed = state.createdAt && !state.next.length;
-        const value = completed ? state.values : await graph.invoke(state.createdAt ? null : { attemptId }, config);
+        const { rows: [review] } = await pool.query("select decision from input_reviews where attempt_id = $1", [attemptId]);
+        const resume = state.next.includes("await_review") && review?.decision && review.decision !== "needs_review"
+          ? new Command<unknown, Record<string, never>, never>({ resume: review.decision }) : null;
+        const value = completed ? state.values : await graph.invoke(
+          state.createdAt ? resume : { attemptId }, config,
+        );
         controller.signal.throwIfAborted();
+        if (value.decision === "needs_review") {
+          if (!await pauseGeneration(pool, claim)) throw new Error("Generation lease expired.");
+          return;
+        }
         const rejected = value.decision !== "allowed";
         if (!await finishGeneration(pool, claim, rejected ? "failed" : "succeeded", rejected ? "content_rejected" : undefined)) {
           throw new Error("Generation lease expired.");

@@ -219,3 +219,12 @@ export const agentEvents = pgTable("agent_events", {
   primaryKey({ columns: [table.attemptId, table.seq] }),
   check("agent_events_seq_positive", sql`${table.seq} > 0`),
 ]);
+
+export const inputReviewDecision = pgEnum("input_review_decision", ["allowed", "rejected", "needs_review"]);
+export const inputReviews = pgTable("input_reviews", {
+  attemptId: uuid("attempt_id").primaryKey().references(() => generationAttempts.id, { onDelete: "cascade" }),
+  decision: inputReviewDecision("decision").notNull(),
+  reasonCode: text("reason_code").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, (table) => [index("input_reviews_decision_idx").on(table.decision, table.createdAt)]);

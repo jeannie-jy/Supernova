@@ -2,7 +2,7 @@ import { generationErrors, generationEventLabels, generationStages } from "@supe
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
-import { agentEvents, games, gameVersions, generationAttempts, generationTasks } from "../db/schema";
+import { agentEvents, games, gameVersions, generationAttempts, generationTasks, inputReviews } from "../db/schema";
 
 export const progressCursor = z.object({
   attempt: z.uuid(),
@@ -23,10 +23,12 @@ export async function generationProgress(userId: string, taskId: string, cursor?
       id: generationAttempts.id, number: generationAttempts.attemptNo, status: generationAttempts.status,
       stage: generationAttempts.stage, failureCode: generationAttempts.failureCode, versionId: gameVersions.id,
       gameId: generationTasks.gameId,
+      inputReview: inputReviews.decision,
     }).from(generationTasks)
       .innerJoin(games, eq(games.id, generationTasks.gameId))
       .innerJoin(generationAttempts, eq(generationAttempts.taskId, generationTasks.id))
       .leftJoin(gameVersions, eq(gameVersions.attemptId, generationAttempts.id))
+      .leftJoin(inputReviews, eq(inputReviews.attemptId, generationAttempts.id))
       .where(and(eq(generationTasks.id, taskId), eq(generationTasks.submittedBy, userId), eq(games.ownerId, userId)))
       .orderBy(desc(generationAttempts.attemptNo)).limit(1);
     if (!attempt) return undefined;

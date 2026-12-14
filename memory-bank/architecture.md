@@ -181,3 +181,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 31 步工作流与执行权
 
 - LangGraph 阶段图由运行方注入阶段实现，检查点按尝试 ID 存放于独立 PostgreSQL schema。会话锁串行化同一线程的图执行，租约代数和到期时间共同保护进度、续租与终态更新。[工作流](../apps/worker/src/generation-workflow.ts) · [队列消费入口](../apps/worker/src/generation-consumer.ts) · [租约](../apps/worker/src/generation-lease.ts)
+
+## 第 32 步输入审核
+
+- 输入审核调用 OpenAI Moderation，命中标记时拒绝，未标记但达到可配置分数阈值时转人工。审核表只保存决定和固定原因。[审核服务](../apps/worker/src/input-review.ts) · [迁移](../apps/web/drizzle/0012_input-reviews.sql)
+- 待审尝试以 LangGraph 中断保存断点并释放业务租约。人工决定落库后重新投递可恢复同一尝试。治理页面在第 49 步接入。[队列消费入口](../apps/worker/src/generation-consumer.ts)

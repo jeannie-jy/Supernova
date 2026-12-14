@@ -24,12 +24,27 @@ export async function claimGeneration(pool: Pool, attemptId: string) {
       update generation_attempts
       set status = 'running', started_at = coalesce(started_at, now()),
           lease_generation = lease_generation + 1, lease_expires_at = now() + $2 * interval '1 second'
-      where id = $1 and (status = 'pending' or (status = 'running' and lease_expires_at <= now()))
+      where id = $1 and (
+        status = 'pending' or (status = 'running' and (
+          lease_expires_at <= now() or (lease_expires_at is null and exists (
+            select 1 from input_reviews
+            where attempt_id = $1 and decision <> 'needs_review' and resolved_at is not null
+          ))
+        ))
+      )
       returning id, task_id, lease_generation
     `, [attemptId, leaseSeconds]);
     if (claim) await tx.query("update generation_tasks set status = 'running' where id = $1", [claim.task_id]);
     return claim;
   });
+}
+
+export async function pauseGeneration(pool: Pool, claim: Claim) {
+  const result = await pool.query(`
+    update generation_attempts set lease_expires_at = null
+    where id = $1 and lease_generation = $2 and status = 'running' and lease_expires_at > now()
+  `, [claim.id, claim.lease_generation]);
+  return Boolean(result.rowCount);
 }
 
 export async function renewGeneration(pool: Pool, claim: Claim) {

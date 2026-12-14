@@ -8,6 +8,7 @@ type PollResult = {
   attempt: {
     id: string; number: number; status: keyof typeof generationStatusLabels; stage: keyof typeof generationStages | null;
     failureCode: keyof typeof generationErrors | null; gameId: string; versionId: string | null;
+    inputReview: "allowed" | "rejected" | "needs_review" | null;
   };
   events: {
     seq: number; stage: keyof typeof generationStages; kind: keyof typeof generationEventLabels;
@@ -61,7 +62,9 @@ export function TaskProgress({ taskId }: { taskId: string }) {
       {!attempt && !error && <p role="status">正在读取任务…</p>}
       {attempt && (
         <>
-          <p role="status">第 {attempt.number} 次尝试 · {generationStatusLabels[attempt.status]}
+          <p role="status">第 {attempt.number} 次尝试 · {
+            attempt.inputReview === "needs_review" && attempt.status === "running" ? "等待人工审核" : generationStatusLabels[attempt.status]
+          }
             {attempt.stage && <> · {generationStages[attempt.stage]}</>}
           </p>
           {attempt.status === "failed" && <p>{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}

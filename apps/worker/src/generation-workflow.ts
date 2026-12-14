@@ -1,19 +1,25 @@
-import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import { Annotation, END, START, StateGraph, interrupt } from "@langchain/langgraph";
 import type { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import type { GenerationStage } from "@supernova/shared";
 
 const workflowState = Annotation.Root({
   attemptId: Annotation<string>(),
-  decision: Annotation<"allowed" | "rejected">(),
+  decision: Annotation<ReviewDecision>(),
 });
+
+export type ReviewDecision = "allowed" | "rejected" | "needs_review";
 
 export type WorkflowStage = (
   stage: GenerationStage,
   attemptId: string,
   signal: AbortSignal | undefined,
-) => Promise<"allowed" | "rejected" | void>;
+  leaseGeneration: number,
+) => Promise<ReviewDecision | void>;
 
-export function generationWorkflow(checkpointer: PostgresSaver, execute: WorkflowStage) {
+export function generationWorkflow(
+  checkpointer: PostgresSaver,
+  execute: (stage: GenerationStage, attemptId: string, signal?: AbortSignal) => Promise<ReviewDecision | void>,
+) {
   const run = (stage: GenerationStage) => async (
     state: typeof workflowState.State, config: { signal?: AbortSignal },
   ) => {
@@ -24,6 +30,9 @@ export function generationWorkflow(checkpointer: PostgresSaver, execute: Workflo
   };
   return new StateGraph(workflowState)
     .addNode("review_input", run("review_input"))
+    .addNode("await_review", () => ({
+      decision: interrupt("awaiting_input_review") === "allowed" ? "allowed" as const : "rejected" as const,
+    }))
     .addNode("understand_assets", run("understand_assets"))
     .addNode("plan_game", run("plan_game"))
     .addNode("generate_game", run("generate_game"))
@@ -32,7 +41,11 @@ export function generationWorkflow(checkpointer: PostgresSaver, execute: Workflo
     .addNode("test_game", run("test_game"))
     .addNode("register_version", run("register_version"))
     .addEdge(START, "review_input")
-    .addConditionalEdges("review_input", (state) => state.decision === "allowed" ? "understand_assets" : END, [
+    .addConditionalEdges("review_input", (state) => {
+      if (state.decision === "needs_review") return "await_review";
+      return state.decision === "allowed" ? "understand_assets" : END;
+    }, ["await_review", "understand_assets", END])
+    .addConditionalEdges("await_review", (state) => state.decision === "allowed" ? "understand_assets" : END, [
       "understand_assets", END,
     ])
     .addEdge("understand_assets", "plan_game")
