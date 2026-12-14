@@ -28,3 +28,6 @@ export const generationErrors = {
 export type GenerationStage = keyof typeof generationStages;
 export type GenerationEventKind = keyof typeof generationEventLabels;
 export type GenerationErrorCode = keyof typeof generationErrors;
+export const generationStatusLabels = {
+  pending: "等待执行", running: "生成中", succeeded: "生成成功", failed: "生成失败",
+} as const;

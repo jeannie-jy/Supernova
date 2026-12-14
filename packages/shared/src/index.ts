@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export { attachmentFormat, attachmentFormats } from "./attachments.js";
 export {
-  generationStages, generationEventLabels, generationErrors,
+  generationStages, generationEventLabels, generationErrors, generationStatusLabels,
   type GenerationStage, type GenerationEventKind, type GenerationErrorCode,
 } from "./generation-progress.js";
 

@@ -173,3 +173,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Worker 在尝试事务中核对租约代数并串行分配事件序号。事件只写固定阶段、类型和错误码，公开给创作者的文案由共享字典生成。[事件写入](../apps/worker/src/generation-events.ts) · [迁移](../apps/web/drizzle/0011_agent-events.sql) · [共享字典](../packages/shared/src/generation-progress.ts)
 - 进度查询核对任务和作品归属，最新尝试与事件在同一读快照中取得。客户端用尝试 ID 和序号分页，尝试变化时替换日志。[进度查询](../apps/web/src/generation/progress.ts) · [Create 进度面板](../apps/web/app/create/task-progress.tsx)
+
+## 第 30 步任务历史
+
+- 历史查询在单一读快照中按归属、作品和任务状态读取列表及详情。详情展示经校验的输入、尝试和关联版本，网址保存筛选与选中任务。[历史查询](../apps/web/src/generation/history.ts) · [我的作品](../apps/web/app/my-games/page.tsx)

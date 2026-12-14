@@ -2,15 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { generationErrors, generationEventLabels, generationStages } from "@supernova/shared";
-
-const statuses = {
-  pending: "等待执行", running: "生成中", succeeded: "生成成功", failed: "生成失败",
-} as const;
+import { generationErrors, generationEventLabels, generationStages, generationStatusLabels } from "@supernova/shared";
 
 type PollResult = {
   attempt: {
-    id: string; number: number; status: keyof typeof statuses; stage: keyof typeof generationStages | null;
+    id: string; number: number; status: keyof typeof generationStatusLabels; stage: keyof typeof generationStages | null;
     failureCode: keyof typeof generationErrors | null; gameId: string; versionId: string | null;
   };
   events: {
@@ -65,7 +61,7 @@ export function TaskProgress({ taskId }: { taskId: string }) {
       {!attempt && !error && <p role="status">正在读取任务…</p>}
       {attempt && (
         <>
-          <p role="status">第 {attempt.number} 次尝试 · {statuses[attempt.status]}
+          <p role="status">第 {attempt.number} 次尝试 · {generationStatusLabels[attempt.status]}
             {attempt.stage && <> · {generationStages[attempt.stage]}</>}
           </p>
           {attempt.status === "failed" && <p>{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}
