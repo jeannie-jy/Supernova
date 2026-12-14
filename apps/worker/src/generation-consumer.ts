@@ -1,0 +1,77 @@
+import { PgBoss } from "pg-boss";
+import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
+import type { Pool } from "pg";
+import { z } from "zod";
+import { recordGenerationEvent } from "./generation-events.js";
+import { claimGeneration, finishGeneration, renewGeneration, withTransaction } from "./generation-lease.js";
+import { generationWorkflow, type WorkflowStage } from "./generation-workflow.js";
+
+const jobData = z.object({ attemptId: z.uuid() });
+const lock = "hashtextextended($1::text, 71241)";
+
+export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute: WorkflowStage) {
+  const checkpointer = new PostgresSaver(pool, undefined, { schema: "generation_checkpoints" });
+  await checkpointer.setup();
+  const queue = "game-generation";
+  await boss.start();
+  await boss.work(queue, { pollingIntervalSeconds: 1, localConcurrency: 2 }, async ([job]) => {
+    const { attemptId } = jobData.parse(job.data);
+    const connection = await pool.connect();
+    const controller = new AbortController();
+    let locked = false;
+    const lostConnection = () => controller.abort();
+    connection.on("error", lostConnection);
+    try {
+      const result = await connection.query(`select pg_try_advisory_lock(${lock}) as locked`, [attemptId]);
+      locked = result.rows[0].locked;
+      if (!locked) throw new Error("Generation attempt is already held.");
+      const claim = await claimGeneration(pool, attemptId);
+      if (!claim) {
+        const { rows: [attempt] } = await pool.query("select status from generation_attempts where id = $1", [attemptId]);
+        if (attempt?.status === "running") throw new Error("Generation lease is active.");
+        return;
+      }
+
+      const heartbeat = setInterval(() => {
+        void renewGeneration(pool, claim).then((renewed) => {
+          if (!renewed) controller.abort();
+        }, () => controller.abort());
+      }, 8_000);
+      try {
+        const graph = generationWorkflow(checkpointer, async (stage, id, signal) => {
+          const started = await withTransaction(pool, (tx) => recordGenerationEvent(
+            tx, id, claim.lease_generation, { stage, kind: "started" },
+          ));
+          if (!started) throw new Error("Generation lease expired.");
+          const decision = await execute(stage, id, signal);
+          const recorded = await withTransaction(pool, (tx) => recordGenerationEvent(
+            tx, id, claim.lease_generation, { stage, kind: "completed" },
+          ));
+          if (!recorded) throw new Error("Generation lease expired.");
+          return decision;
+        });
+        const config = { configurable: { thread_id: attemptId }, signal: controller.signal, durability: "sync" as const };
+        const state = await graph.getState(config);
+        const completed = state.createdAt && !state.next.length;
+        const value = completed ? state.values : await graph.invoke(state.createdAt ? null : { attemptId }, config);
+        controller.signal.throwIfAborted();
+        const rejected = value.decision !== "allowed";
+        if (!await finishGeneration(pool, claim, rejected ? "failed" : "succeeded", rejected ? "content_rejected" : undefined)) {
+          throw new Error("Generation lease expired.");
+        }
+      } finally {
+        clearInterval(heartbeat);
+      }
+    } finally {
+      connection.off("error", lostConnection);
+      let discard = false;
+      try {
+        if (locked) await connection.query(`select pg_advisory_unlock(${lock})`, [attemptId]);
+      } catch {
+        discard = true;
+      } finally {
+        connection.release(discard);
+      }
+    }
+  });
+}

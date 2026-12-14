@@ -177,3 +177,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 30 步任务历史
 
 - 历史查询在单一读快照中按归属、作品和任务状态读取列表及详情。详情展示经校验的输入、尝试和关联版本，网址保存筛选与选中任务。[历史查询](../apps/web/src/generation/history.ts) · [我的作品](../apps/web/app/my-games/page.tsx)
+
+## 第 31 步工作流与执行权
+
+- LangGraph 阶段图由运行方注入阶段实现，检查点按尝试 ID 存放于独立 PostgreSQL schema。会话锁串行化同一线程的图执行，租约代数和到期时间共同保护进度、续租与终态更新。[工作流](../apps/worker/src/generation-workflow.ts) · [队列消费入口](../apps/worker/src/generation-consumer.ts) · [租约](../apps/worker/src/generation-lease.ts)
