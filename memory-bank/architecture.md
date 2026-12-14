@@ -158,3 +158,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 26 步多模态输入
 
 - Create 将当前消息及逐附件状态保存在输入组件。附件单独计算 SHA-256、直传存储并请求确认。失败重试复用已取得的上传登记，移除时取消该附件正在进行的请求。[Create 页面](../apps/web/app/create/page.tsx) · [输入组件](../apps/web/app/create/composer.tsx)
+
+## 第 27 步隔离素材解析
+
+- 解析服务只连接内部网络，容器限制 CPU、内存和进程数。服务用 Poppler 处理 PDF、FFmpeg 处理图像与视频，限制暂存体积、运行时间、PDF 页数、像素和视频时长。[解析服务](../infra/attachment-parser/server.mjs) · [容器](../infra/attachment-parser/Dockerfile) · [Compose](../compose.yaml)
+- Worker 校验附件归属与对象摘要后传入受控解析端点，返回带附件 ID 的结果。有声视频可由调用方提供转写器处理 WAV。[Worker 接口](../apps/worker/src/attachment-parser.ts)

@@ -58,6 +58,8 @@ services:
       S3_BUCKET: ${S3_BUCKET:-supernova-games}
       S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
       S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+      ATTACHMENT_PARSER_URL: http://attachment-parser:3002/parse
+    networks: [default, attachment-parsing]
     depends_on:
       postgres:
         condition: service_healthy
@@ -66,6 +68,17 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+
+  attachment-parser:
+    build: ./infra/attachment-parser
+    networks: [attachment-parsing]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 48
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
   postgres:
     image: postgres:17-bookworm
@@ -127,3 +140,7 @@ services:
 volumes:
   postgres-data:
   minio-data:
+
+networks:
+  attachment-parsing:
+    internal: true
