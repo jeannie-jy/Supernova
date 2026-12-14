@@ -1,0 +1,1 @@
+ALTER TABLE "generation_attempts" ADD COLUMN "model_calls" integer DEFAULT 0 NOT NULL;

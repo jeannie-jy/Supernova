@@ -197,6 +197,7 @@ export const generationAttempts = pgTable("generation_attempts", {
   stage: text("stage"),
   leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
   leaseGeneration: integer("lease_generation").notNull().default(0),
+  modelCalls: integer("model_calls").notNull().default(0),
   startedAt: timestamp("started_at", { withTimezone: true }),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
   failureCode: text("failure_code"),

@@ -21,6 +21,8 @@ type PollResult = {
 export function TaskProgress({ taskId }: { taskId: string }) {
   const [progress, setProgress] = useState<PollResult>();
   const [error, setError] = useState("");
+  const [retrying, setRetrying] = useState<string>();
+  const [retryError, setRetryError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +57,17 @@ export function TaskProgress({ taskId }: { taskId: string }) {
   }, [taskId]);
 
   const attempt = progress?.attempt;
+  async function retry() {
+    setRetrying(attempt?.id);
+    setRetryError("");
+    try {
+      const response = await fetch(`/api/generation-tasks/${taskId}/retry`, { method: "POST" });
+      if (!response.ok) throw new Error("Retry failed");
+    } catch {
+      setRetrying(undefined);
+      setRetryError("暂时无法重试，请稍后再试。");
+    }
+  }
   return (
     <section aria-labelledby="progress-heading">
       <h3 id="progress-heading">生成进度</h3>
@@ -68,6 +81,10 @@ export function TaskProgress({ taskId }: { taskId: string }) {
             {attempt.stage && <> · {generationStages[attempt.stage]}</>}
           </p>
           {attempt.status === "failed" && <p>{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}
+          {attempt.status === "failed" && (attempt.failureCode === "temporarily_unavailable" || attempt.failureCode === "internal_error") && (
+            <button type="button" disabled={retrying === attempt.id} onClick={retry}>{retrying === attempt.id ? "已申请重试…" : "重试生成"}</button>
+          )}
+          {retryError && <p role="alert">{retryError}</p>}
           {attempt.versionId && <Link href={`/preview/${attempt.gameId}/${attempt.versionId}`}>预览版本</Link>}
           {progress.events.length > 0 && (
             <ol aria-label="执行日志">

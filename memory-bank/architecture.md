@@ -214,3 +214,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 通过试玩的修订使用尝试 ID 作为版本标识。产物逐个写入并读回验证后，事务在租约保护下分配作品版本号并同时登记版本、成功事件和任务终态。[版本登记](../apps/worker/src/finalize-game.ts) · [对象写入](../apps/worker/src/version-artifacts.ts)
 - 配置 OpenAI 密钥后，常驻 Worker 启动 pg-boss 消费并连接完整的生成节点。[Worker 入口](../apps/worker/src/index.ts) · [生成配置](../apps/worker/src/generation-pipeline.ts)
+
+## 第 39 步故障恢复
+
+- 同一次尝试的自动重试沿用检查点、八分钟执行时限和数据库模型调用计数。用户重试在事务内检查归属、错误码与活动尝试，并原子创建尝试和队列消息，沿用任务原始快照。[Worker 恢复](../apps/worker/src/generation-consumer.ts) · [模型限额](../apps/worker/src/model-budget.ts) · [重试事务](../apps/web/src/generation/submit.ts)

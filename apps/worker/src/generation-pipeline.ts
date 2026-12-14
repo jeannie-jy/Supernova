@@ -10,6 +10,7 @@ import { gamePlanningStage } from "./game-planning.js";
 import { gameTestStage } from "./game-test.js";
 import { startGenerationConsumer } from "./generation-consumer.js";
 import { inputReviewStage } from "./input-review.js";
+import { budgetedModelFetch } from "./model-budget.js";
 import { createArtifactStore } from "./version-artifacts.js";
 
 export async function startGenerationPipeline(pool: Pool) {
@@ -18,7 +19,7 @@ export async function startGenerationPipeline(pool: Pool) {
   if (!S3_ENDPOINT || !S3_BUCKET || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY || !GAME_CHECK_URL) {
     throw new Error("Generation requires storage and game checker configuration.");
   }
-  const openai = new OpenAI({ apiKey: OPENAI_API_KEY, timeout: 45_000, maxRetries: 0 });
+  const openai = new OpenAI({ apiKey: OPENAI_API_KEY, timeout: 45_000, maxRetries: 0, fetch: budgetedModelFetch(pool) });
   const storage = new S3Client({
     endpoint: S3_ENDPOINT,
     region: process.env.S3_REGION ?? "us-east-1",

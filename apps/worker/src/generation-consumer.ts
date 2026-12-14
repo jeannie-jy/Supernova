@@ -7,9 +7,11 @@ import { recordGenerationEvent } from "./generation-events.js";
 import { GenerationFailure } from "./generation-failure.js";
 import { claimGeneration, finishGeneration, pauseGeneration, renewGeneration, withTransaction } from "./generation-lease.js";
 import { generationWorkflow, type WorkflowStage } from "./generation-workflow.js";
+import { modelContext } from "./model-budget.js";
 
 const jobData = z.object({ attemptId: z.uuid() });
 const lock = "hashtextextended($1::text, 71241)";
+const maxAttemptMs = 8 * 60_000;
 
 export async function startGenerationConsumer(
   pool: Pool, boss: PgBoss, execute: WorkflowStage, options: { requireVersion?: boolean } = {},
@@ -18,7 +20,7 @@ export async function startGenerationConsumer(
   await checkpointer.setup();
   const queue = "game-generation";
   await boss.start();
-  await boss.work(queue, { pollingIntervalSeconds: 1, localConcurrency: 2 }, async ([job]) => {
+  await boss.work(queue, { pollingIntervalSeconds: 1, localConcurrency: 2, includeMetadata: true }, async ([job]) => {
     const { attemptId } = jobData.parse(job.data);
     const connection = await pool.connect();
     const controller = new AbortController();
@@ -41,7 +43,13 @@ export async function startGenerationConsumer(
           if (!renewed) controller.abort();
         }, () => controller.abort());
       }, 8_000);
+      const { rows: [timing] } = await pool.query<{ started_at: Date }>(
+        "select started_at from generation_attempts where id = $1", [attemptId],
+      );
+      const remaining = maxAttemptMs - (Date.now() - timing.started_at.getTime());
+      const deadline = AbortSignal.timeout(Math.max(1, remaining));
       try {
+        if (remaining <= 0) throw new GenerationFailure("quota_exceeded");
         const graph = generationWorkflow(checkpointer, async (stage, id, signal, context) => {
           const started = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "started" },
@@ -49,7 +57,8 @@ export async function startGenerationConsumer(
           if (!started) throw new Error("Generation lease expired.");
           let decision;
           try {
-            decision = await execute(stage, id, signal, claim.lease_generation, context);
+            decision = await modelContext.run({ attemptId: id, leaseGeneration: claim.lease_generation },
+              () => execute(stage, id, signal, claim.lease_generation, context));
           } catch (error) {
             if (error instanceof GenerationFailure) {
               await withTransaction(pool, (tx) => recordGenerationEvent(
@@ -65,7 +74,11 @@ export async function startGenerationConsumer(
           if (!recorded) throw new Error("Generation lease expired.");
           return decision;
         });
-        const config = { configurable: { thread_id: attemptId }, signal: controller.signal, durability: "sync" as const };
+        const config = {
+          configurable: { thread_id: attemptId },
+          signal: AbortSignal.any([controller.signal, deadline, job.signal]),
+          durability: "sync" as const,
+        };
         const state = await graph.getState(config);
         const completed = state.createdAt && !state.next.length;
         const { rows: [review] } = await pool.query("select decision from input_reviews where attempt_id = $1", [attemptId]);
@@ -86,9 +99,15 @@ export async function startGenerationConsumer(
           throw new Error("Generation lease expired.");
         }
       } catch (error) {
-        if (!(error instanceof GenerationFailure) || !await finishGeneration(pool, claim, "failed", error.code)) {
-          throw error;
-        }
+        const failure = error instanceof Error && error.cause instanceof GenerationFailure ? error.cause : error;
+        const terminal = failure instanceof GenerationFailure ? failure.code :
+          deadline.aborted ? "quota_exceeded" :
+          job.retryCount >= job.retryLimit ? "temporarily_unavailable" : undefined;
+        if (terminal && await finishGeneration(pool, claim, "failed", terminal)) return;
+        await pool.query("update generation_attempts set lease_expires_at = now() where id = $1 and lease_generation = $2 and lease_expires_at > now()", [
+          claim.id, claim.lease_generation,
+        ]);
+        throw new Error("Generation execution interrupted.");
       } finally {
         clearInterval(heartbeat);
       }

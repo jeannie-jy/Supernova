@@ -1,4 +1,4 @@
-import { and, count, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { fromDrizzle, type PgBoss } from "pg-boss";
 import { z } from "zod";
 import { db } from "../db";
@@ -17,6 +17,38 @@ export const generationInputSchema = z.object({
 function configuredLimit(value: string | undefined, fallback: number) {
   const limit = Number(value);
   return Number.isSafeInteger(limit) && limit > 0 ? limit : fallback;
+}
+
+export async function retryGeneration(userId: string, taskId: string) {
+  const boss = await getBoss();
+  return db.transaction(async (tx) => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    const [task] = await tx.select({ id: generationTasks.id }).from(generationTasks)
+      .innerJoin(games, eq(games.id, generationTasks.gameId))
+      .where(and(eq(generationTasks.id, taskId), eq(generationTasks.submittedBy, userId),
+        eq(games.ownerId, userId), ne(games.visibility, "restricted")));
+    if (!task) return { error: "task_not_found" } as const;
+    const [latest] = await tx.select().from(generationAttempts).where(eq(generationAttempts.taskId, taskId))
+      .orderBy(desc(generationAttempts.attemptNo)).limit(1).for("update");
+    if (latest?.status === "pending" || latest?.status === "running") return { attemptId: latest.id };
+    if (latest?.status !== "failed" || !["temporarily_unavailable", "internal_error"].includes(latest.failureCode ?? "")) {
+      return { error: "not_retryable" } as const;
+    }
+    const [active] = await tx.select({ total: count() }).from(generationTasks).where(and(
+      eq(generationTasks.submittedBy, userId), inArray(generationTasks.status, ["pending", "running"]),
+    ));
+    if (active.total >= generationLimits().concurrent) return { error: "concurrent_limit" } as const;
+
+    const [attempt] = await tx.insert(generationAttempts).values({
+      taskId, attemptNo: latest.attemptNo + 1,
+    }).returning({ id: generationAttempts.id });
+    await tx.update(generationTasks).set({ status: "pending" }).where(eq(generationTasks.id, taskId));
+    const jobId = await boss.send(generationQueue, { attemptId: attempt.id }, {
+      id: attempt.id, db: fromDrizzle(tx, sql), retryLimit: 3, retryDelay: 15, retryBackoff: true,
+    });
+    if (!jobId) throw new Error("Generation queue did not accept the attempt.");
+    return { attemptId: attempt.id };
+  });
 }
 
 export function generationLimits() {
