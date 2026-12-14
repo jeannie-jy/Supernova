@@ -64,6 +64,7 @@ services:
       ATTACHMENT_PARSER_URL: http://attachment-parser:3002/parse
       GAME_CHECK_URL: http://game-check:3003/test
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GENERATION_MODEL_CALL_LIMIT: ${GENERATION_MODEL_CALL_LIMIT:-120}
       GENERATION_PRICING_JSON: ${GENERATION_PRICING_JSON:-}
     networks: [default, attachment-parsing, game-checking]
     depends_on:

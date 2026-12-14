@@ -267,3 +267,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 51 步移动端 Play
 
 - 公开 Play 通过 CSS 媒体查询判断视口和主要指针，移动设备显示键盘游玩提示。桌面设备继续使用原运行器和授权流程。[公开播放器](../apps/web/src/games/public-player.tsx)
+
+## 第 52 步成本测算准备
+
+- Worker 的测算命令按任务 ID 读取计费账本，将同一任务的所有尝试计入费用。输出各计费类别、待核对调用及已知成本推算。[测算脚本](../apps/worker/scripts/measure-generation-cost.mjs) · [测算步骤](./cost-measurement.md)

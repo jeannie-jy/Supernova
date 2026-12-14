@@ -5,7 +5,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "register:version": "node dist/register-version.js"
+    "register:version": "node dist/register-version.js",
+    "measure:cost": "node scripts/measure-generation-cost.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
