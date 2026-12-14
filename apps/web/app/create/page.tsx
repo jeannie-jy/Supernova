@@ -19,6 +19,8 @@ export default async function CreatePage({
       <p>{user.displayName}</p>
       {user.emailVerifiedAt ? (
         <p>邮箱已验证。</p>
+      ) : user.hasOAuthIdentity ? (
+        <p>第三方账号已登录。</p>
       ) : (
         <>
           <p>验证邮箱后可以生成游戏。</p>

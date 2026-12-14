@@ -56,6 +56,12 @@ npm.cmd exec --package=pnpm@11.25.0 -- pnpm test:e2e
 
 ## 2026-12-14 · 第 08 步 · 接入 Google 登录
 
-- 使用 openid-client 实现 Google 授权码登录，校验浏览器绑定、state、PKCE、nonce 和 ID Token 签名。按 Google 主体标识复用户账号。
+- 使用 openid-client 实现 Google 授权码登录，校验浏览器绑定、state、PKCE、nonce 和 ID Token 签名。按 Google 主体标识复用用户账号。
 - Docker 构建与数据库迁移通过。使用本地签名 OIDC 服务验证首次及再次授权、同一主体复用、登录回跳、取消授权、过期与重复回调。
 - 真实 Google 账号联调留待试用环境。下一项为第 09 步「接入 GitHub 登录」。
+
+## 2026-12-14 · 第 09 步 · 接入 GitHub 登录
+
+- 通过 Arctic 完成 GitHub 授权码交换，使用 GitHub 的数字用户 ID 关联账号。有已验证主邮箱时保存该邮箱，无已验证主邮箱也可登录并访问 Create。
+- 工作区构建及 3 项 Vitest 测试通过。本地 GitHub 替身验证首次登录、再次授权复用账号、两种邮箱状态和重复回调拒绝。
+- 真实 GitHub 账号留待试用环境联调。Arctic 当前版本在 npm 上标记为已弃用。下一项为第 10 步「实现第三方账号绑定」。

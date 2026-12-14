@@ -16,6 +16,9 @@ export default async function LoginPage({
       {process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && (
         <p><a href={`/auth/oauth/google/start?next=${encodeURIComponent(returnTo)}`}>使用 Google 继续</a></p>
       )}
+      {process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET && (
+        <p><a href={`/auth/oauth/github/start?next=${encodeURIComponent(returnTo)}`}>使用 GitHub 继续</a></p>
+      )}
       {oauth && <p role="alert">{oauth === "conflict"
         ? "此邮箱关联现有账号，请使用已有方式登录。"
         : "第三方登录未完成，请重试。"}</p>}

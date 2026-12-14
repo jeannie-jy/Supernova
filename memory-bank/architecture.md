@@ -77,3 +77,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Google 登录使用项目配置的回调来源和 openid-client 的 OIDC 校验。本地替身仅用于 HTTP 回环应用来源，且模拟提供方也必须是本地地址。[Google 配置](../apps/web/src/auth/google.ts) · [发起授权](../apps/web/app/auth/oauth/google/start/route.ts) · [回调](../apps/web/app/auth/oauth/google/callback/route.ts)
 - 授权尝试保存 state 和浏览器绑定标识的摘要，回调按提供方、过期时间和消费状态原子更新。提供方与主体的组合标识用于关联用户。[授权尝试](../apps/web/src/auth/oauth-attempts.ts) · [账号关联](../apps/web/src/auth/oauth-identity.ts) · [OAuth 迁移](../apps/web/drizzle/0003_oauth-google.sql)
+
+## 第 09 步 GitHub OAuth
+
+- GitHub 使用 Arctic 的授权码流程，读取 GitHub 账号资料和邮箱列表，再将数字用户 ID 交给共用账号关联模块。本地测试来源必须是本地 HTTP 地址，正式部署使用 GitHub 固定端点。[GitHub 客户端](../apps/web/src/auth/github.ts) · [回调](../apps/web/app/auth/oauth/github/callback/route.ts)
+- 会话查询读取是否绑定第三方身份。GitHub 无已验证邮箱的用户可以进入 Create，邮箱验证字段保留实际状态。[会话模块](../apps/web/src/auth/session.ts) · [Create](../apps/web/app/create/page.tsx)

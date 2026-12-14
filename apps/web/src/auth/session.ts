@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "../db";
-import { passwordCredentials, sessions, users } from "../db/schema";
+import { oauthIdentities, passwordCredentials, sessions, users } from "../db/schema";
 
 const cookieName = "supernova_session";
 const sessionDurationMs = 7 * 24 * 60 * 60 * 1_000;
@@ -61,6 +61,9 @@ export async function requireUser(returnTo: string) {
       displayName: users.displayName,
       email: users.email,
       emailVerifiedAt: users.emailVerifiedAt,
+      hasOAuthIdentity: sql<boolean>`exists (
+        select 1 from ${oauthIdentities} where ${oauthIdentities.userId} = ${users.id}
+      )`,
     })
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
