@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { register, type RegistrationState } from "./actions";
 
 export default function RegisterPage() {
@@ -13,7 +14,10 @@ export default function RegisterPage() {
     <main>
       <h1>注册 Supernova</h1>
       {state.status === "success" ? (
-        <p role="status">{state.message}</p>
+        <>
+          <p role="status">{state.message}</p>
+          <Link href="/login">登录</Link>
+        </>
       ) : (
         <form action={action}>
           <p>

@@ -54,3 +54,9 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 | [注册表单](../apps/web/app/register/page.tsx)、[注册操作](../apps/web/app/register/actions.ts) | 从首页进入邮箱注册，服务端校验输入并在事务中创建用户与 Argon2id 凭据。数据库唯一约束防止并发创建重复账号。 |
 
 规范化邮箱在用户表中可空且唯一，预留第三方账号无邮箱的场景。密码凭据独立存放。注册记录的邮箱验证时间初始为空。
+
+## 第 05 步建立的会话边界
+
+- [会话模块](../apps/web/src/auth/session.ts) 负责签发七天有效期的随机 Cookie、服务端鉴权与撤销。[数据库迁移](../apps/web/drizzle/0001_user-sessions.sql) 保存令牌摘要、用户关系、有效期及撤销时间。
+- [登录操作](../apps/web/app/login/actions.ts) 验证 Argon2id 密码凭据并建立会话。[回跳处理](../apps/web/src/auth/return-path.ts) 将回跳限制在站内。
+- [Create](../apps/web/app/create/page.tsx) 和[我的作品](../apps/web/app/my-games/page.tsx) 共用服务端鉴权。生产环境默认启用 Secure Cookie，[本地 Compose](../compose.yaml) 使用 HTTP 测试配置。
