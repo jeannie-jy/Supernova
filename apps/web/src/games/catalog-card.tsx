@@ -1,0 +1,41 @@
+import Link from "next/link";
+import type { CatalogGame } from "./catalog";
+import styles from "./catalog.module.css";
+
+export function GameCover({ game }: { game: CatalogGame }) {
+  if (!game.coverUrl) return <div className={styles.cover} role="img" aria-label="暂无封面" />;
+
+  return <img className={styles.cover} src={game.coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+}
+
+export function GameFacts({ game }: { game: CatalogGame }) {
+  return (
+    <div className={styles.facts}>
+      <span>作者 {game.author}</span>
+      {game.publishedAt && (
+        <time dateTime={game.publishedAt.toISOString()}>
+          {new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeZone: "UTC" }).format(game.publishedAt)}
+        </time>
+      )}
+      <span>点赞 0</span>
+      <span>游玩 0</span>
+      {game.tags.length > 0 && (
+        <ul className={styles.tags} aria-label="标签">
+          {game.tags.map((tag, index) => <li key={`${tag}-${index}`}>{tag}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function CatalogCard({ game }: { game: CatalogGame }) {
+  return (
+    <article className={styles.card}>
+      <Link href={`/games/${game.id}`} aria-label={`查看 ${game.title}`}><GameCover game={game} /></Link>
+      <h3><Link href={`/games/${game.id}`}>{game.title}</Link></h3>
+      <GameFacts game={game} />
+      {game.description && <p className={styles.summary}>{game.description}</p>}
+      <Link href={`/play/${game.id}`}>直接游玩</Link>
+    </article>
+  );
+}

@@ -130,3 +130,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 19 步播放器加载状态
 
 - 浏览器初始化播放器后创建沙箱 iframe。每次重试或重开都会替换 iframe、取消旧请求并关闭旧消息通道。运行器检查必需素材，宿主区分版本不可用和授权过期。[播放器](../apps/web/src/games/player.tsx) · [运行器](../infra/runtime/public/runner.js)
+
+## 第 20 步公开作品目录
+
+- 首页和详情共用目录查询与作品卡片。查询要求作品公开且有当前发布版本，默认每页 12 条并按发布时间和作品 ID 排序。详情对不可见作品返回 404。[目录查询](../apps/web/src/games/catalog.ts) · [作品卡片](../apps/web/src/games/catalog-card.tsx) · [首页](../apps/web/app/page.tsx) · [详情](../apps/web/app/games/%5BgameId%5D/page.tsx)
