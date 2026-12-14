@@ -28,11 +28,11 @@ export function GameFacts({ game }: { game: CatalogGame }) {
   );
 }
 
-export function CatalogCard({ game }: { game: CatalogGame }) {
+export function CatalogCard({ game, detailsUrl = `/games/${game.id}` }: { game: CatalogGame; detailsUrl?: string }) {
   return (
     <article className={styles.card}>
-      <Link href={`/games/${game.id}`} aria-label={`查看 ${game.title}`}><GameCover game={game} /></Link>
-      <h3><Link href={`/games/${game.id}`}>{game.title}</Link></h3>
+      <Link href={detailsUrl} aria-label={`查看 ${game.title}`}><GameCover game={game} /></Link>
+      <h3><Link href={detailsUrl}>{game.title}</Link></h3>
       <GameFacts game={game} />
       {game.description && <p className={styles.summary}>{game.description}</p>}
       <Link href={`/play/${game.id}`}>直接游玩</Link>

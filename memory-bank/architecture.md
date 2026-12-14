@@ -134,3 +134,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 20 步公开作品目录
 
 - 首页和详情共用目录查询与作品卡片。查询要求作品公开且有当前发布版本，默认每页 12 条并按发布时间和作品 ID 排序。详情对不可见作品返回 404。[目录查询](../apps/web/src/games/catalog.ts) · [作品卡片](../apps/web/src/games/catalog-card.tsx) · [首页](../apps/web/app/page.tsx) · [详情](../apps/web/app/games/%5BgameId%5D/page.tsx)
+
+## 第 21 步作品搜索
+
+- 目录在 PostgreSQL 中执行参数化的子串搜索和标签精确匹配。标签选项只提取当前公开作品的字符串标签。首页与详情共用 URL 参数解析和链接生成。[目录查询](../apps/web/src/games/catalog.ts) · [首页](../apps/web/app/page.tsx)

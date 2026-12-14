@@ -1,6 +1,6 @@
 import { serviceIdentitySchema } from "@supernova/shared";
 import Link from "next/link";
-import { catalogPageNumber, listPublishedGames } from "../src/games/catalog";
+import { catalogFilters, catalogUrl, listPublishedGames, listPublishedTags, type CatalogSearchParams } from "../src/games/catalog";
 import { CatalogCard } from "../src/games/catalog-card";
 import styles from "../src/games/catalog.module.css";
 
@@ -10,10 +10,15 @@ const identity = serviceIdentitySchema.parse({
 });
 
 export default async function Home({ searchParams }: {
-  searchParams: Promise<{ page?: string | string[] }>;
+  searchParams: Promise<CatalogSearchParams>;
 }) {
-  const page = catalogPageNumber((await searchParams).page);
-  const catalog = await listPublishedGames(page).catch(() => undefined);
+  const filters = catalogFilters(await searchParams);
+  const { page, query, tag } = filters;
+  const filtered = Boolean(query || tag);
+  const catalog = await Promise.all([listPublishedGames(filters), listPublishedTags()])
+    .then(([result, tags]) => ({ ...result, tags }))
+    .catch(() => undefined);
+  const tags = catalog?.tags ?? [];
 
   return (
     <main>
@@ -27,15 +32,29 @@ export default async function Home({ searchParams }: {
       </nav>
       <section aria-labelledby="catalog-title">
         <h2 id="catalog-title">公开作品</h2>
+        <form action="/" method="get" className={styles.filters} key={catalogUrl(filters)}>
+          <label>搜索作品<input name="q" type="search" defaultValue={query} maxLength={120} /></label>
+          <label>标签
+            <select name="tag" defaultValue={tag}>
+              <option value="">全部标签</option>
+              {tag && !tags.includes(tag) && <option value={tag}>{tag}</option>}
+              {tags.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <button type="submit">搜索</button>
+          {filtered && <Link href="/">清空条件</Link>}
+        </form>
         {!catalog ? (
-          <p>暂时无法读取作品。<Link href={page === 1 ? "/" : `/?page=${page}`}>重试</Link></p>
+          <p>暂时无法读取作品。<a href={catalogUrl(filters)}>重试</a></p>
         ) : catalog.games.length ? (
-          <div className={styles.grid}>{catalog.games.map((game) => <CatalogCard key={game.id} game={game} />)}</div>
-        ) : <p>暂无公开作品。</p>}
+          <div className={styles.grid}>{catalog.games.map((game) => (
+            <CatalogCard key={game.id} game={game} detailsUrl={catalogUrl(filters, `/games/${game.id}`)} />
+          ))}</div>
+        ) : <p>{filtered ? "没有符合条件的作品。" : "暂无公开作品。"}</p>}
         {catalog && (page > 1 || catalog.hasNext) && (
           <nav aria-label="作品分页">
-            {page > 1 && <Link href={page === 2 ? "/" : `/?page=${page - 1}`}>上一页</Link>}{" "}
-            {catalog.hasNext && <Link href={`/?page=${page + 1}`}>下一页</Link>}
+            {page > 1 && <Link href={catalogUrl({ ...filters, page: page - 1 })}>上一页</Link>}{" "}
+            {catalog.hasNext && <Link href={catalogUrl({ ...filters, page: page + 1 })}>下一页</Link>}
           </nav>
         )}
       </section>
