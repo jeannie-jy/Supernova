@@ -1,0 +1,35 @@
+# 架构记录
+
+## 当前仓库文件
+
+| 文件 | 用途 |
+| --- | --- |
+| [README.md](../README.md) | 项目简介与文档入口。 |
+| [AGENTS.md](../AGENTS.md) | 开发者和编码代理的协作指南，说明开工前应阅读的文档与里程碑记录要求。 |
+| [LICENSE](../LICENSE) | 仓库许可证。 |
+| [design-document.md](./design-document.md) | 产品范围、系统行为、数据与产物协议、安全边界和验收标准的依据。 |
+| [tech-stack.md](./tech-stack.md) | 技术选型及取舍，包含 Web、Worker、Agent 编排、游戏打包和部署方案。 |
+| [implementation-plan.md](./implementation-plan.md) | 按依赖排序的实施步骤及每一步的测试方法。 |
+| [progress.md](./progress.md) | 记录已完成的工作、用户验收结果与下一项任务。 |
+| [architecture.md](./architecture.md) | 汇总当前文件职责，以及实施中确认的组件边界和架构变化。 |
+
+## 第 01 步确认的架构边界
+
+- 计划使用 Next.js Web 处理页面和业务 API，由独立 Node.js Worker 执行长时间运行的生成任务。
+- pg-boss 负责后台投递与重试，LangGraph.js 负责 Agent 阶段编排和检查点恢复。业务状态、队列和检查点以 PostgreSQL 为基础。
+- 平台将通过校验的游戏规则打包为 Phaser 产物。运行时在独立域内隔离执行，从对象存储按作品版本加载 manifest、bundle 和素材。 [总体架构与产物协议](./design-document.md#系统设计)
+
+## 第 02 步建立的 TypeScript 工作区
+
+| 文件 | 用途 |
+| --- | --- |
+| [package.json](../package.json)、[pnpm-workspace.yaml](../pnpm-workspace.yaml)、[pnpm-lock.yaml](../pnpm-lock.yaml) | 声明 Node.js 版本要求、固定 pnpm 版本、发现工作区包、提供构建与测试入口并锁定依赖。 |
+| [tsconfig.base.json](../tsconfig.base.json)、[.gitignore](../.gitignore) | 提供共享 TypeScript 编译选项，排除依赖、缓存、构建产物和测试报告。 |
+| [Web package.json](../apps/web/package.json)、[Web tsconfig.json](../apps/web/tsconfig.json) | 声明 Next.js 的依赖和运行命令，配置 Web 包的 TypeScript 编译。 |
+| [layout.tsx](../apps/web/app/layout.tsx)、[page.tsx](../apps/web/app/page.tsx) | 定义根布局、页面元数据和首页。首页通过共享 schema 校验 Web 服务标识。 |
+| [Worker package.json](../apps/worker/package.json)、[Worker tsconfig.json](../apps/worker/tsconfig.json)、[Worker 入口](../apps/worker/src/index.ts) | 定义独立 Worker 的编译和启动方式。当前入口校验并输出服务标识，随后退出。 |
+| [共享包 package.json](../packages/shared/package.json)、[共享包 tsconfig.json](../packages/shared/tsconfig.json)、[共享 schema](../packages/shared/src/index.ts) | 将服务标识 schema 及其推导类型编译为可供 Web 和 Worker 共用的 ESM 导出。 |
+| [vitest.config.ts](../vitest.config.ts)、[schema 单测](../packages/shared/tests/service-identity.test.ts) | 发现共享包测试，验证 Web 与 Worker 标识可通过校验及未知服务会被拒绝。 |
+| [playwright.config.ts](../playwright.config.ts)、[首页冒烟测试](../tests/e2e/home.spec.ts) | 启动已构建的 Web，检查首页响应、页面标题和可见标题。可通过环境变量选择本机 Chrome。 |
+
+Web 和 Worker 都依赖共享包。根构建先生成共享包的 JavaScript 和类型声明，再构建两个应用。

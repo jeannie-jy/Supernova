@@ -1,0 +1,9 @@
+.cache/
+.next/
+.pnpm-store/
+next-env.d.ts
+dist/
+node_modules/
+playwright-report/
+test-results/
+*.tsbuildinfo
