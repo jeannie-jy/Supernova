@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { GameRules } from "@supernova/shared";
+import { PlatformScene } from "./platform-scene";
 
 export type RuntimeCallbacks = {
   ready?: () => void;
@@ -15,8 +16,9 @@ export function mountGame(
   assets: Readonly<Record<string, string>>,
   callbacks: RuntimeCallbacks = {},
 ) {
-  if (rules.mode !== "top-down") throw new Error("Unsupported game mode.");
-  const scene = new TopDownScene(rules, assets, callbacks);
+  const scene = rules.mode === "platformer"
+    ? new PlatformScene(rules, assets, callbacks)
+    : new TopDownScene(rules, assets, callbacks);
 
   return new Phaser.Game({
     type: Phaser.CANVAS,
@@ -24,7 +26,10 @@ export function mountGame(
     width: rules.world.width,
     height: rules.world.height,
     backgroundColor: "#17243a",
-    physics: { default: "arcade" },
+    physics: {
+      default: "arcade",
+      arcade: { gravity: { x: 0, y: rules.mode === "platformer" ? rules.gravity : 0 } },
+    },
     scene,
   });
 }

@@ -6,15 +6,25 @@ import { build } from "esbuild";
 import { gameArtifactContractSchema, gameRulesSchema } from "@supernova/shared";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
-const gameId = "20000000-0000-4000-8000-000000000001";
-const versionId = "50000000-0000-4000-8000-000000000001";
+const samples = {
+  collection: {
+    gameId: "20000000-0000-4000-8000-000000000001",
+    versionId: "50000000-0000-4000-8000-000000000001",
+  },
+  platformer: {
+    gameId: "20000000-0000-4000-8000-000000000002",
+    versionId: "50000000-0000-4000-8000-000000000002",
+  },
+};
 
 function checksum(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-export async function packSample(output) {
-  const rules = gameRulesSchema.parse(JSON.parse(await readFile(join(packageRoot, "samples/collection.json"), "utf8")));
+export async function packSample(output, sample = "collection") {
+  if (!Object.hasOwn(samples, sample)) throw new Error("Unknown game sample.");
+  const { gameId, versionId } = samples[sample];
+  const rules = gameRulesSchema.parse(JSON.parse(await readFile(join(packageRoot, "samples", sample + ".json"), "utf8")));
   const coin = await readFile(join(packageRoot, "samples/coin.png"));
   const bundle = await build({
     stdin: {
@@ -63,7 +73,10 @@ export async function packSample(output) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const output = resolve(process.argv[2] ?? join(packageRoot, "dist", "collection"));
-  await packSample(output);
+  const args = process.argv.slice(2);
+  const sample = args[0] === "--platformer" ? "platformer" : "collection";
+  if (sample === "platformer") args.shift();
+  const output = resolve(args[0] ?? join(packageRoot, "dist", sample));
+  await packSample(output, sample);
   console.log(output);
 }

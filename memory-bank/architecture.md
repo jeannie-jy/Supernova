@@ -106,3 +106,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Phaser 场景读取经过校验的规则与独立素材地址，用 Arcade Physics 处理移动和碰撞，通过回调提供就绪、分数和赛果。[运行时](../packages/game-runtime/src/runtime.ts)
 - esbuild 将运行时和固定的收集规则打包为单个浏览器模块。manifest 登记模块和 PNG 的大小与摘要。[打包入口](../packages/game-runtime/scripts/pack-sample.mjs) · [样本规则](../packages/game-runtime/samples/collection.json)
+
+## 第 15 步平台跳跃运行时
+
+- 平台跳跃场景使用 Phaser Arcade Physics。规则提供地面、平台、终点和坠落线。键盘事件处理起跳和重开，场景关闭时移除监听器。[平台跳跃场景](../packages/game-runtime/src/platform-scene.ts) · [样本规则](../packages/game-runtime/samples/platformer.json)
+- 样本打包入口按模式生成不同版本。浏览器测试通过独立进程运行打包命令，再对生成的模块和素材运行操作验证。[打包入口](../packages/game-runtime/scripts/pack-sample.mjs) · [浏览器测试](../tests/e2e/collection-game.spec.ts)

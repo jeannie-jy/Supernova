@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit",
-    "pack:sample": "node scripts/pack-sample.mjs"
+    "pack:sample": "node scripts/pack-sample.mjs",
+    "pack:platformer": "node scripts/pack-sample.mjs --platformer"
   },
   "dependencies": {
     "@supernova/shared": "workspace:*",
