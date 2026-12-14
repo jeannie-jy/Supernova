@@ -92,3 +92,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 作品表保存归属、可见性、当前公开版本、发布资料和修订号。版本表登记对象存储的 manifest 与资源索引。发布请求保存目标版本和资料快照。[表定义](../apps/web/src/db/schema.ts)
 - 作品的公开版本和发布请求通过组合外键限定在同一作品。作品内版本号唯一，公开状态要求存在公开版本指针。[迁移](../apps/web/drizzle/0005_design-versions.sql)
+
+## 第 12 步生成任务和执行尝试
+
+- 生成任务保存作品、提交者、输入快照及幂等键。执行尝试保存序号、状态、阶段、租约和失败信息。同一任务最多保留一个活跃尝试。[表定义](../apps/web/src/db/schema.ts)
+- 迁移为既有版本补录可追溯的任务及尝试，再添加必填和唯一的版本来源约束。固定规则样本使用独立的种子记录，供后续产物登记验证。[迁移](../apps/web/drizzle/0006_generation-tasks.sql) · [样本种子](../apps/web/scripts/seed-fixed-game.sql)

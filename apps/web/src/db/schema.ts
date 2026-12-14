@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
-  check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid,
+  check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique,
+  uniqueIndex, uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -96,6 +97,7 @@ export const games = pgTable("games", {
 export const gameVersions = pgTable("game_versions", {
   id: uuid("id").defaultRandom().primaryKey(),
   gameId: uuid("game_id").notNull().references((): AnyPgColumn => games.id),
+  attemptId: uuid("attempt_id").notNull().references((): AnyPgColumn => generationAttempts.id),
   versionNo: integer("version_no").notNull(),
   manifestObjectKey: text("manifest_object_key").notNull(),
   manifestSha256: text("manifest_sha256").notNull(),
@@ -105,6 +107,7 @@ export const gameVersions = pgTable("game_versions", {
 }, (table) => [
   unique("game_versions_game_id_id_unique").on(table.gameId, table.id),
   unique("game_versions_game_version_no_unique").on(table.gameId, table.versionNo),
+  unique("game_versions_attempt_unique").on(table.attemptId),
   check("game_versions_version_no_positive", sql`${table.versionNo} > 0`),
   check("game_versions_protocol_version_positive", sql`${table.runtimeProtocolVersion} > 0`),
   check("game_versions_manifest_sha256_format", sql`${table.manifestSha256} ~ '^[0-9a-f]{64}$'`),
@@ -128,4 +131,40 @@ export const publicationRequests = pgTable("publication_requests", {
     foreignColumns: [gameVersions.gameId, gameVersions.id],
   }),
   check("publication_requests_revision_nonnegative", sql`${table.publicationRevision} >= 0`),
+]);
+
+export const generationStatus = pgEnum("generation_status", [
+  "pending", "running", "succeeded", "failed",
+]);
+
+export const generationTasks = pgTable("generation_tasks", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  gameId: uuid("game_id").notNull().references(() => games.id),
+  submittedBy: uuid("submitted_by").notNull().references(() => users.id),
+  idempotencyKey: text("idempotency_key").notNull(),
+  inputSnapshot: jsonb("input_snapshot").notNull(),
+  status: generationStatus("status").notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique("generation_tasks_submitter_idempotency_unique").on(table.submittedBy, table.idempotencyKey),
+  index("generation_tasks_game_idx").on(table.gameId),
+]);
+
+export const generationAttempts = pgTable("generation_attempts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  taskId: uuid("task_id").notNull().references(() => generationTasks.id),
+  attemptNo: integer("attempt_no").notNull(),
+  status: generationStatus("status").notNull().default("pending"),
+  stage: text("stage"),
+  leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+  leaseGeneration: integer("lease_generation").notNull().default(0),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  failureCode: text("failure_code"),
+}, (table) => [
+  unique("generation_attempts_task_attempt_no_unique").on(table.taskId, table.attemptNo),
+  uniqueIndex("generation_attempts_active_task_unique")
+    .on(table.taskId).where(sql`${table.status} in ('pending', 'running')`),
+  check("generation_attempts_attempt_no_positive", sql`${table.attemptNo} > 0`),
+  check("generation_attempts_lease_generation_nonnegative", sql`${table.leaseGeneration} >= 0`),
 ]);

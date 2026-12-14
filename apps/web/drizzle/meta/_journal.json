@@ -43,6 +43,13 @@
       "when": 1797246498559,
       "tag": "0005_design-versions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797246637735,
+      "tag": "0006_generation-tasks",
+      "breakpoints": true
     }
   ]
 }
