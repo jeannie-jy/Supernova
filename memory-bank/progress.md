@@ -22,3 +22,10 @@ npm.cmd exec --package=pnpm@11.25.0 -- pnpm test
 $env:SUPERNOVA_BROWSER_CHANNEL = 'chrome'
 npm.cmd exec --package=pnpm@11.25.0 -- pnpm test:e2e
 ```
+
+## 2026-12-14 · 第 03 步 · 启动本地服务
+
+- 建立 Docker Compose 本地环境和配置模板，包含 Web、Worker、PostgreSQL、MinIO、独立 Caddy 运行域及 Mailpit。
+- 使用新的 Compose 项目及空数据卷启动，六项服务全部健康。Web 与运行域在不同来源上响应。Worker 成功查询 PostgreSQL，MinIO 写入并读回测试对象，Mailpit 收到本地 SMTP 测试邮件。
+- 空环境文件触发了明确的必填变量错误。工作区构建及现有 3 个 Vitest 用例通过。
+- 下一项为第 04 步「实现邮箱注册」。

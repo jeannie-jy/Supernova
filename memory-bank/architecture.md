@@ -33,3 +33,14 @@
 | [playwright.config.ts](../playwright.config.ts)、[首页冒烟测试](../tests/e2e/home.spec.ts) | 启动已构建的 Web，检查首页响应、页面标题和可见标题。可通过环境变量选择本机 Chrome。 |
 
 Web 和 Worker 都依赖共享包。根构建先生成共享包的 JavaScript 和类型声明，再构建两个应用。
+
+## 第 03 步建立的本地服务
+
+| 文件 | 用途 |
+| --- | --- |
+| [compose.yaml](../compose.yaml) | 拉起并检查六项本地服务。Web 与运行域使用不同端口，Worker 等待 PostgreSQL 就绪。PostgreSQL 和 MinIO 使用独立数据卷。 |
+| [Dockerfile](../Dockerfile)、[.dockerignore](../.dockerignore) | 按锁文件在 Linux 容器中构建 Web 和 Worker，同一个非特权镜像由两个服务分别启动。构建上下文排除本地环境文件和缓存。 |
+| [.env.example](../.env.example) | 提供本地 PostgreSQL 和 MinIO 的配置样例。Compose 在缺少必要配置时指出具体变量。 |
+| [Caddyfile](../infra/runtime/Caddyfile) | 提供独立运行域的占位页面和健康接口。 |
+
+Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compose 内部网络连接。Mailpit 监听本地 SMTP，浏览器可从同一台主机查看测试邮件。

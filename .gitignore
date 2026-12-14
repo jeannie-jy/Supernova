@@ -1,4 +1,5 @@
 .cache/
+.env
 .next/
 .pnpm-store/
 next-env.d.ts
