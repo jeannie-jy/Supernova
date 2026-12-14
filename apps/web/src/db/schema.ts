@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique,
+  bigint, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique,
   uniqueIndex, uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -236,3 +236,21 @@ export const generationStageResults = pgTable("generation_stage_results", {
   result: jsonb("result").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.attemptId, table.stage] })]);
+
+export const agentUsage = pgTable("agent_usage", {
+  id: uuid("id").primaryKey(),
+  attemptId: uuid("attempt_id").notNull().references(() => generationAttempts.id, { onDelete: "cascade" }),
+  stage: text("stage").notNull(),
+  category: text("category").notNull(),
+  model: text("model").notNull(),
+  providerRequestId: text("provider_request_id"),
+  pricingVersion: text("pricing_version"),
+  currency: text("currency").notNull().default("USD"),
+  usage: jsonb("usage"),
+  estimatedNanodollars: bigint("estimated_nanodollars", { mode: "bigint" }),
+  status: text("status").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("agent_usage_attempt_idx").on(table.attemptId),
+  index("agent_usage_created_idx").on(table.createdAt),
+]);

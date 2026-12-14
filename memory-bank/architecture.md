@@ -218,3 +218,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 39 步故障恢复
 
 - 同一次尝试的自动重试沿用检查点、八分钟执行时限和数据库模型调用计数。用户重试在事务内检查归属、错误码与活动尝试，并原子创建尝试和队列消息，沿用任务原始快照。[Worker 恢复](../apps/worker/src/generation-consumer.ts) · [模型限额](../apps/worker/src/model-budget.ts) · [重试事务](../apps/web/src/generation/submit.ts)
+
+## 第 40 步模型用量和成本
+
+- 请求发送前以唯一调用 ID 写入待核对记录，收到响应后保存供应商请求 ID、可用用量和估算金额。配置项 `GENERATION_PRICING_JSON` 提供版本号及按模型配置的每单位纳美元单价。缺量或缺价时保留待核对状态。[计量入口](../apps/worker/src/model-budget.ts) · [迁移](../apps/web/drizzle/0015_agent-usage.sql)
+- 私有任务详情按任务归属读取用量汇总。治理查询按时间、模型和任务聚合，管理页面在后续治理步骤接入。[汇总查询](../apps/web/src/generation/cost.ts)

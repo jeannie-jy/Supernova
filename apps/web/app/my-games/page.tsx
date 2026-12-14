@@ -3,9 +3,13 @@ import { generationErrors, generationStages, generationStatusLabels } from "@sup
 import { z } from "zod";
 import { requireUser } from "../../src/auth/session";
 import { generationHistory, historyStatus } from "../../src/generation/history";
+import { generationTaskCost } from "../../src/generation/cost";
 import { logout } from "../login/actions";
 
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
+const costCategories: Record<string, string> = {
+  moderation: "审核", text: "文字", vision: "视觉", transcription: "语音转写", image: "生图",
+};
 
 export default async function MyGamesPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -26,6 +30,7 @@ export default async function MyGamesPage({ searchParams }: {
   const user = await requireUser(url(page, taskId));
   const history = await generationHistory(user.id, { gameId, status, taskId, page });
   const { detail } = history;
+  const cost = detail ? await generationTaskCost(user.id, detail.id) : [];
   const titles = new Map(history.works.map((work) => [work.id, work.title]));
 
   return (
@@ -92,6 +97,18 @@ export default async function MyGamesPage({ searchParams }: {
               </li>
             ))}
           </ol>
+          <h3>模型估算成本</h3>
+          {cost.length ? (
+            <ul aria-label="模型估算成本">
+              {cost.map(({ category, currency, calls, unknownCalls, estimatedNanodollars }) => (
+                <li key={category + currency}>
+                  {costCategories[category] ?? category} · {calls} 次调用
+                  {estimatedNanodollars !== null && <> · {currency} {(Number(estimatedNanodollars) / 1e9).toFixed(6)}</>}
+                  {unknownCalls > 0 && <> · {unknownCalls} 次待核对</>}
+                </li>
+              ))}
+            </ul>
+          ) : <p>暂无模型用量记录。</p>}
         </section>
       )}
       <form action={logout}><button type="submit">退出登录</button></form>
