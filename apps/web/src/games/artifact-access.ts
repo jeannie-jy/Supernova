@@ -1,11 +1,11 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { currentUser } from "../auth/session";
 import { db } from "../db";
-import { gamePlays, games, gameVersions } from "../db/schema";
+import { gamePlays, games, gameVersions, playLaunches } from "../db/schema";
 
 const lifetimeSeconds = 90;
 const start = z.object({ gameId: z.uuid(), versionId: z.uuid().optional() });
@@ -14,6 +14,7 @@ const ticketData = z.object({
   versionId: z.uuid(),
   viewer: z.uuid().nullable(),
   playSession: z.uuid().optional(),
+  launchId: z.uuid().optional(),
   expires: z.int().positive(),
 });
 type Ticket = z.infer<typeof ticketData>;
@@ -91,10 +92,14 @@ export async function startArtifactAccess(gameId: string, versionId?: string, pl
   const ticket: Ticket = {
     gameId, versionId: version.id, viewer: user?.id ?? null,
     playSession: versionId ? undefined : z.uuid().safeParse(playSession).data ?? randomUUID(),
+    launchId: randomUUID(),
     expires: Date.now() + lifetimeSeconds * 1_000,
   };
   const body = Buffer.from(JSON.stringify(ticket)).toString("base64url");
   const [manifestUrl] = await signObjects([version.manifestKey]);
+  await db.insert(playLaunches).values({
+    id: ticket.launchId!, gameId, versionId: version.id, sessionId: ticket.playSession,
+  });
   return {
     gameId, versionId: version.id, protocolVersion: version.protocolVersion,
     playSession: ticket.playSession,
@@ -104,11 +109,21 @@ export async function startArtifactAccess(gameId: string, versionId?: string, pl
 }
 
 export async function recordPublicPlay(gameId: string, input: unknown) {
-  const request = z.object({ ticket: z.string().max(1_024) }).safeParse(input);
+  const request = z.object({
+    ticket: z.string().max(1_024),
+    failure: z.enum(["load", "expired", "asset", "unavailable"]).optional(),
+    stage: z.enum(["manifest", "resources", "runtime"]).optional(),
+  }).safeParse(input);
   if (!request.success) return false;
   const ticket = parseTicket(request.data.ticket);
   if (!ticket?.playSession || ticket.viewer || ticket.gameId !== gameId) return false;
   const sessionId = ticket.playSession;
+  if (request.data.failure) {
+    if (!ticket.launchId) return false;
+    await db.update(playLaunches).set({ outcome: request.data.failure, stage: request.data.stage, finishedAt: new Date() })
+      .where(and(eq(playLaunches.id, ticket.launchId), isNull(playLaunches.finishedAt)));
+    return true;
+  }
 
   return db.transaction(async (tx) => {
     const [game] = await tx.select({ id: games.id }).from(games).where(and(
@@ -119,6 +134,8 @@ export async function recordPublicPlay(gameId: string, input: unknown) {
     if (!game) return false;
 
     await tx.insert(gamePlays).values({ gameId, sessionId }).onConflictDoNothing();
+    if (ticket.launchId) await tx.update(playLaunches).set({ outcome: "ready", finishedAt: new Date() })
+      .where(and(eq(playLaunches.id, ticket.launchId), isNull(playLaunches.finishedAt)));
     return true;
   });
 }

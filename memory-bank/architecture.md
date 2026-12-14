@@ -259,3 +259,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 49 步治理处置
 
 - 后台的处置请求在服务端再次验证管理员会话，审核决策与队列消息同事务写入。限制或解除限制推进发布修订号，解除限制后作品处于已下架状态。[治理服务](../apps/web/src/games/governance.ts) · [迁移](../apps/web/drizzle/0020_moderation-actions.sql)
+
+## 第 50 步业务事件和指标
+
+- 业务事件视图关联生成尝试、发布申请、游玩与举报记录。启动票据绑定本次启动，失败时仅记录阶段和固定错误码。[事件视图](../apps/web/drizzle/0021_business-events.sql) · [指标查询](../apps/web/src/games/metrics.ts)

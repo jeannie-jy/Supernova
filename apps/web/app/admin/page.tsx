@@ -3,8 +3,11 @@ import { currentAdmin, endAdminSession, requireAdmin, startAdminSession } from "
 import { governanceInput, governanceQueues, moderate } from "../../src/games/governance";
 import { reportReasons } from "../../src/games/reports";
 import Link from "next/link";
+import { z } from "zod";
+import { generationCostTotals } from "../../src/generation/cost";
+import { governanceMetrics, traceBusinessEvents } from "../../src/games/metrics";
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ error?: string; reports?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ error?: string; reports?: string; trace?: string }> }) {
   const admin = await currentAdmin();
   if (!admin) {
     const { error } = await searchParams;
@@ -36,8 +39,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     if (parsed.success) await moderate(session.id, parsed.data);
     redirect("/admin");
   }
-  const { reports: mode } = await searchParams;
+  const { reports: mode, trace } = await searchParams;
   const [reports, inputs, publications, failures, restricted, audit] = await governanceQueues(mode === "closed");
+  const traceId = z.uuid().safeParse(trace).data;
+  const now = new Date();
+  const [metrics, events, cost] = await Promise.all([
+    governanceMetrics(), traceId ? traceBusinessEvents(traceId) : [],
+    generationCostTotals(new Date(now.getTime() - 30 * 86400_000), now),
+  ]);
+  const percentage = (part: number, total: number) => total ? (100 * part / total).toFixed(1) + "%" : "暂无数据";
+  const seconds = (ms: number | null) => ms === null ? "暂无数据" : (ms / 1000).toFixed(1) + " 秒";
   function controls(id: string, options: [string, string][]) {
     return (
       <form action={decide}>
@@ -51,6 +62,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <main>
       <h1>治理后台</h1>
       <form action={logout}><button type="submit">退出后台</button></form>
+      <h2>最近 30 天指标</h2>
+      <dl>
+        <dt>生成成功率</dt><dd>{percentage(metrics.succeeded, metrics.generations)}</dd>
+        <dt>平均生成耗时</dt><dd>{seconds(metrics.generation_ms)}</dd>
+        <dt>生成修复比例</dt><dd>{percentage(metrics.repaired, metrics.generations)}</dd>
+        <dt>发布审核</dt><dd>通过 {metrics.approved} · 拒绝 {metrics.rejected}</dd>
+        <dt>Play 启动</dt><dd>成功 {metrics.play_ready} · 失败 {metrics.play_failed}</dd>
+        <dt>举报平均处理时长</dt><dd>{seconds(metrics.report_ms)}</dd>
+      </dl>
+      <h3>模型成本</h3>
+      <ul>{cost.map((item) => <li key={[item.taskId, item.model, item.category, item.currency].join("/")}>
+        {item.taskId} · {item.model} · {item.category} · {item.calls} 次调用
+        {item.estimatedNanodollars !== null && <> · {item.currency} {(Number(item.estimatedNanodollars) / 1e9).toFixed(6)}</>}
+        {item.unknownCalls > 0 && <> · {item.unknownCalls} 次待核对</>}
+      </li>)}</ul>
+      <form action="/admin" method="get">
+        <label>关联标识 <input name="trace" defaultValue={traceId ?? ""} required /></label>
+        <button type="submit">追踪事件</button>
+      </form>
+      {traceId && <ol aria-label="关联事件">{events.map((item, index) => (
+        <li key={index}>{new Date(item.at).toISOString()} · {item.event} · {item.source_id}{item.detail && <> · {item.detail}</>}</li>
+      ))}</ol>}
       <h2>举报</h2>
       <p><Link href="/admin">待处理</Link>{" · "}<Link href="/admin?reports=closed">已结案</Link></p>
       <ul>{reports.map((report) => <li key={report.id}>

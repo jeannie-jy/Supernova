@@ -163,6 +163,20 @@ export const gamePlays = pgTable("game_plays", {
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.gameId, table.sessionId] })]);
 
+export const playLaunches = pgTable("play_launches", {
+  id: uuid("id").primaryKey(),
+  gameId: uuid("game_id").notNull(),
+  versionId: uuid("version_id").notNull(),
+  sessionId: uuid("session_id"),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  outcome: text("outcome"),
+  stage: text("stage"),
+}, (table) => [
+  foreignKey({ columns: [table.gameId, table.versionId], foreignColumns: [gameVersions.gameId, gameVersions.id] }),
+  index("play_launches_requested_idx").on(table.requestedAt),
+]);
+
 export const gameReports = pgTable("game_reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   gameId: uuid("game_id").notNull(),

@@ -78,19 +78,29 @@ export function GamePlayer({
     const request = new AbortController();
     loading.current = request;
     const { signal } = request;
-    timer.current = setTimeout(() => {
-      stopLoading();
-      setStatus("load");
-    }, 15_000);
+    const gamePath = `/api/games/${encodeURIComponent(gameId)}`;
+    let ticket: string | undefined;
+    let stage: "manifest" | "resources" | "runtime" = "manifest";
+    let reported = false;
+    function report(failure?: Status) {
+      if (versionId || !ticket || reported) return;
+      reported = true;
+      void fetch(`${gamePath}/play`, {
+        method: "POST", keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticket, failure, stage: failure ? stage : undefined }),
+      }).catch(() => undefined);
+    }
+    timer.current = setTimeout(() => fail("load"), 15_000);
     function fail(next: Status) {
       if (signal.aborted) return;
+      report(next);
       stopLoading();
       setStatus(next);
     }
     setScore(undefined);
     setStatus("loading");
     try {
-      const gamePath = `/api/games/${encodeURIComponent(gameId)}`;
       if (!versionId && !loadedSession.current) {
         loadedSession.current = true;
         try { playSession.current = sessionStorage.getItem(sessionKey); } catch {}
@@ -103,6 +113,7 @@ export function GamePlayer({
       if (response.status === 404) return fail("unavailable");
       if (!response.ok) throw new Error("Game unavailable.");
       const access = accessSchema.parse(await response.json());
+      ticket = access.ticket;
       if (!versionId && access.playSession && !signal.aborted) {
         playSession.current = access.playSession;
         try { sessionStorage.setItem(sessionKey, access.playSession); } catch {}
@@ -120,6 +131,7 @@ export function GamePlayer({
           manifest.versionId !== access.versionId || (versionId && manifest.versionId !== versionId)) {
         throw new Error("Manifest version does not match the authorization.");
       }
+      stage = "resources";
       const signed = await fetch("/api/runtime/resources", {
         method: "POST",
         signal,
@@ -145,12 +157,12 @@ export function GamePlayer({
       if (assets.some((asset) => asset.required && !asset.url)) return fail("asset");
 
       const target = frame.current?.contentWindow;
+      stage = "runtime";
       if (!target) throw new Error("Game frame unavailable.");
       if (signal.aborted) return;
       const handshake = new MessageChannel();
       channel.current = handshake.port1;
       const nonce = crypto.randomUUID();
-      let reported = false;
       handshake.port1.onmessage = (event) => {
         const parsed = eventSchema.safeParse(event.data);
         if (!parsed.success || parsed.data.nonce !== nonce || channel.current !== handshake.port1) return;
@@ -158,15 +170,7 @@ export function GamePlayer({
         if (message.type === "ready") {
           clearTimeout(timer.current);
           setStatus("ready");
-          if (!versionId && !reported && access.playSession) {
-            reported = true;
-            void fetch(`${gamePath}/play`, {
-              method: "POST",
-              keepalive: true,
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ ticket: access.ticket }),
-            }).catch(() => undefined);
-          }
+          report();
         }
         else if (message.type === "score") setScore(message.score);
         else if (message.type === "end") setStatus(message.result);
