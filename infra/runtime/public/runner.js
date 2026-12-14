@@ -1,4 +1,4 @@
-function startGame(event) {
+async function startGame(event) {
   const data = event.data;
   const port = event.ports[0];
   if (event.source !== window.parent || !data || data.type !== "start" ||
@@ -8,8 +8,22 @@ function startGame(event) {
         !asset || typeof asset.id !== "string" || typeof asset.url !== "string")) return;
 
   window.removeEventListener("message", startGame);
-  const assets = Object.fromEntries(data.assets.map(({ id, url }) => [id, url]));
   const send = (type, fields = {}) => port.postMessage({ type, nonce: data.nonce, ...fields });
+  const assets = Object.create(null);
+  try {
+    for (const { id, url, required } of data.assets) {
+      const response = await fetch(url, { credentials: "omit" });
+      if (!response.ok) {
+        if (!required) continue;
+        send("error", { reason: [401, 403].includes(response.status) ? "expired" : "asset" });
+        return;
+      }
+      assets[id] = url;
+    }
+  } catch {
+    send("error", { reason: "asset" });
+    return;
+  }
 
   window.supernovaStartGame = (start) => {
     delete window.supernovaStartGame;
@@ -29,7 +43,16 @@ function startGame(event) {
   script.crossOrigin = "anonymous";
   script.integrity = "sha256-" + btoa(hash.join(""));
   script.src = data.entry;
-  script.onerror = () => send("error");
+  script.onerror = async () => {
+    let reason = "load";
+    try {
+      const response = await fetch(data.entry, { credentials: "omit" });
+      if ([401, 403].includes(response.status)) reason = "expired";
+    } catch {
+      // A failed network request uses the generic load state.
+    }
+    send("error", { reason });
+  };
   document.head.append(script);
 }
 window.addEventListener("message", startGame);

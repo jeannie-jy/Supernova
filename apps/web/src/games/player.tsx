@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { manifestSchema } from "@supernova/shared";
 import { z } from "zod";
 
@@ -19,8 +20,24 @@ const eventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), nonce: z.string() }),
   z.object({ type: z.literal("score"), nonce: z.string(), score: z.int().nonnegative() }),
   z.object({ type: z.literal("end"), nonce: z.string(), result: z.enum(["won", "lost"]) }),
-  z.object({ type: z.literal("error"), nonce: z.string() }),
+  z.object({
+    type: z.literal("error"),
+    nonce: z.string(),
+    reason: z.enum(["load", "asset", "expired"]).optional(),
+  }),
 ]);
+
+const messages = {
+  loading: "正在加载游戏…",
+  ready: "游戏已就绪",
+  won: "胜利",
+  lost: "游戏结束",
+  unavailable: "游戏暂不可用",
+  expired: "游戏资源授权已过期",
+  asset: "必需的游戏素材无法加载",
+  load: "游戏加载失败",
+};
+type Status = keyof typeof messages;
 
 export function GamePlayer({
   gameId, versionId, runtimeOrigin,
@@ -29,25 +46,56 @@ export function GamePlayer({
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef<MessagePort | undefined>(undefined);
-  const [status, setStatus] = useState("正在加载游戏…");
+  const loading = useRef<AbortController | undefined>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [status, setStatus] = useState<Status>("loading");
   const [score, setScore] = useState<number>();
+  const [run, setRun] = useState(0);
+  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => () => channel.current?.close(), []);
+  function stopLoading() {
+    loading.current?.abort();
+    channel.current?.close();
+    clearTimeout(timer.current);
+  }
+
+  useEffect(() => {
+    setMounted(true);
+    return () => {
+      loading.current?.abort();
+      channel.current?.close();
+      clearTimeout(timer.current);
+    };
+  }, []);
   const runner = new URL("/runner.html", runtimeOrigin);
 
   async function load() {
-    channel.current?.close();
+    stopLoading();
+    const request = new AbortController();
+    loading.current = request;
+    const { signal } = request;
+    timer.current = setTimeout(() => {
+      stopLoading();
+      setStatus("load");
+    }, 15_000);
+    function fail(next: Status) {
+      if (signal.aborted) return;
+      stopLoading();
+      setStatus(next);
+    }
     setScore(undefined);
-    setStatus("正在加载游戏…");
+    setStatus("loading");
     try {
       const gamePath = `/api/games/${encodeURIComponent(gameId)}`;
       const accessPath = versionId
         ? `${gamePath}/versions/${encodeURIComponent(versionId)}/preview`
         : `${gamePath}/play`;
-      const response = await fetch(accessPath, { cache: "no-store" });
+      const response = await fetch(accessPath, { cache: "no-store", signal });
+      if (response.status === 404) return fail("unavailable");
       if (!response.ok) throw new Error("Game unavailable.");
       const access = accessSchema.parse(await response.json());
-      const manifestResponse = await fetch(access.manifestUrl, { credentials: "omit" });
+      const manifestResponse = await fetch(access.manifestUrl, { credentials: "omit", signal });
+      if ([401, 403].includes(manifestResponse.status)) return fail("expired");
       if (!manifestResponse.ok) throw new Error("Manifest download failed.");
       const bytes = await manifestResponse.arrayBuffer();
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -61,12 +109,18 @@ export function GamePlayer({
       }
       const signed = await fetch("/api/runtime/resources", {
         method: "POST",
+        signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ticket: access.ticket,
           paths: [manifest.entry.path, ...manifest.assets.map((asset) => asset.path)],
         }),
       });
+      if (signed.status === 403) {
+        const latest = await fetch(accessPath, { cache: "no-store", signal });
+        if (latest.status === 404) return fail("unavailable");
+        if (latest.ok) return fail("expired");
+      }
       if (!signed.ok) throw new Error("Resource authorization failed.");
 
       const resources = resourcesSchema.parse(await signed.json());
@@ -74,11 +128,12 @@ export function GamePlayer({
       const entry = urls.get(manifest.entry.path);
       if (!entry) throw new Error("Game entry unavailable.");
       const assets = manifest.assets.filter((asset) => asset.mediaType.startsWith("image/"))
-        .map((asset) => ({ id: asset.id, url: urls.get(asset.path) }));
-      if (assets.some((asset) => !asset.url)) throw new Error("Game asset unavailable.");
+        .map((asset) => ({ id: asset.id, url: urls.get(asset.path), required: asset.required }));
+      if (assets.some((asset) => asset.required && !asset.url)) return fail("asset");
 
       const target = frame.current?.contentWindow;
       if (!target) throw new Error("Game frame unavailable.");
+      if (signal.aborted) return;
       const handshake = new MessageChannel();
       channel.current = handshake.port1;
       const nonce = crypto.randomUUID();
@@ -86,35 +141,53 @@ export function GamePlayer({
         const parsed = eventSchema.safeParse(event.data);
         if (!parsed.success || parsed.data.nonce !== nonce || channel.current !== handshake.port1) return;
         const message = parsed.data;
-        if (message.type === "ready") setStatus("游戏已就绪");
+        if (message.type === "ready") {
+          clearTimeout(timer.current);
+          setStatus("ready");
+        }
         else if (message.type === "score") setScore(message.score);
-        else if (message.type === "end") setStatus(message.result === "won" ? "胜利" : "游戏结束");
-        else setStatus("游戏加载失败");
+        else if (message.type === "end") setStatus(message.result);
+        else fail(message.reason ?? "load");
       };
       target.postMessage({
-        type: "start", nonce, entry, assets,
+        type: "start", nonce, entry, assets: assets.filter((asset) => asset.url),
         sha256: manifest.entry.sha256,
         parentOrigin: window.location.origin,
       }, "*", [handshake.port2]);
     } catch {
-      setStatus("游戏加载失败");
+      fail("load");
     }
   }
 
+  function restart() {
+    stopLoading();
+    setScore(undefined);
+    setStatus("loading");
+    setRun((previous) => previous + 1);
+  }
+
+  const failed = status === "load" || status === "asset" || status === "expired" || status === "unavailable";
+  const ended = status === "won" || status === "lost";
+
   return (
     <section aria-label="游戏播放器">
-      <p role="status">{status}</p>
+      <p role="status">{messages[status]}</p>
       {score !== undefined && <p>分数 {score}</p>}
-      <iframe
+      {failed && <button type="button" onClick={restart}>重试</button>}
+      {ended && <button type="button" onClick={restart}>重新开始</button>}
+      <p><Link href="/">返回首页</Link></p>
+      {mounted && <iframe
+        key={run}
         ref={frame}
         title="Supernova 游戏"
         src={runner.href}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
+        hidden={failed}
         onLoad={load}
         width="100%"
         height="520"
-      />
+      />}
     </section>
   );
 }

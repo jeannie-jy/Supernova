@@ -126,3 +126,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 播放器在浏览器校验 manifest 的摘要、作品及版本标识，再申请对应版本的 bundle 和素材地址。Play 与预览通过同一播放器接入各自的授权入口。[播放器](../apps/web/src/games/player.tsx)
 - Caddy 在独立来源服务沙箱运行器，并限制可加载的存储来源。模块使用浏览器 SRI 校验，宿主和运行器通过专用 MessageChannel 传递带 nonce 的就绪、分数、结局与错误消息。[运行器](../infra/runtime/public/runner.js) · [Caddy 配置](../infra/runtime/Caddyfile)
+
+## 第 19 步播放器加载状态
+
+- 浏览器初始化播放器后创建沙箱 iframe。每次重试或重开都会替换 iframe、取消旧请求并关闭旧消息通道。运行器检查必需素材，宿主区分版本不可用和授权过期。[播放器](../apps/web/src/games/player.tsx) · [运行器](../infra/runtime/public/runner.js)
