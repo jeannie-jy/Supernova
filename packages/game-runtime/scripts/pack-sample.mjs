@@ -34,6 +34,7 @@ export async function packSample(output, sample = "collection") {
         export function start(parent, assets, callbacks) {
           return mountGame(parent, rules, assets, callbacks);
         }
+        globalThis.supernovaStartGame?.(start);
       `,
       resolveDir: packageRoot,
     },

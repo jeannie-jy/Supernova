@@ -24,6 +24,7 @@ services:
       <<: *database
       SESSION_COOKIE_SECURE: "false"
       APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:3000}
+      RUNTIME_ORIGIN: ${RUNTIME_ORIGIN:-http://127.0.0.1:8080}
       RUNTIME_TICKET_SECRET: ${RUNTIME_TICKET_SECRET:?Set RUNTIME_TICKET_SECRET in .env}
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://127.0.0.1:9000}
       S3_BUCKET: ${S3_BUCKET:-supernova-games}
@@ -100,8 +101,11 @@ services:
     image: caddy:2-alpine
     ports:
       - "127.0.0.1:8080:80"
+    environment:
+      RUNTIME_ASSET_ORIGIN: ${S3_PUBLIC_ENDPOINT:-http://127.0.0.1:9000}
     volumes:
       - ./infra/runtime/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infra/runtime/public:/srv:ro
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1/health"]
       interval: 5s

@@ -1,4 +1,6 @@
 :80 {
   respond /health "ok"
-  respond "Supernova game runtime"
+  header Content-Security-Policy "default-src 'none'; script-src 'self' {$RUNTIME_ASSET_ORIGIN}; connect-src {$RUNTIME_ASSET_ORIGIN}; img-src data: {$RUNTIME_ASSET_ORIGIN}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  root * /srv
+  file_server
 }

@@ -121,3 +121,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 公开 Play 查询作品当前发布的版本，私有预览查询所有者指定的版本。API 返回 manifest 的签名地址和摘要，并签发有效期 90 秒的 HMAC 启动票据。票据绑定作品、版本以及预览者身份。[授权逻辑](../apps/web/src/games/artifact-access.ts)
 - 资源兑换重新查询访问资格，只为已登记的 bundle 和素材路径签名，地址有效期受票据剩余时间限制。Web 通过外部可访问的存储地址签名，Worker 用内部端点登记产物。[资源兑换](../apps/web/app/api/runtime/resources/route.ts) · [环境示例](../.env.example)
+
+## 第 18 步远端游戏加载
+
+- 播放器在浏览器校验 manifest 的摘要、作品及版本标识，再申请对应版本的 bundle 和素材地址。Play 与预览通过同一播放器接入各自的授权入口。[播放器](../apps/web/src/games/player.tsx)
+- Caddy 在独立来源服务沙箱运行器，并限制可加载的存储来源。模块使用浏览器 SRI 校验，宿主和运行器通过专用 MessageChannel 传递带 nonce 的就绪、分数、结局与错误消息。[运行器](../infra/runtime/public/runner.js) · [Caddy 配置](../infra/runtime/Caddyfile)
