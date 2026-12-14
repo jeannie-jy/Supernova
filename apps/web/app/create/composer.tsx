@@ -19,7 +19,9 @@ const accept = Object.keys(attachmentFormats).map((key) => "." + key).join(",");
 
 type UploadRegistration = { id: string; url: string; headers: Record<string, string> };
 type Attachment = {
-  file: File;
+  file?: File;
+  name: string;
+  attachmentId?: string;
   key: string;
   purpose: string;
   status: "uploading" | "ready" | "error";
@@ -32,11 +34,17 @@ function fileIdentity(file: File) {
   return JSON.stringify([file.name, file.size, file.lastModified]);
 }
 
-export function CreateComposer({ limits, initialTaskId }: {
+export function CreateComposer({ limits, initialTaskId, editing }: {
   limits: { daily: number; concurrent: number }; initialTaskId?: string;
+  editing?: { game: string; version: string; draft: {
+    idea: string; attachments: { id: string; name?: string; purpose: string }[];
+  } };
 }) {
-  const [idea, setIdea] = useState("");
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [idea, setIdea] = useState(editing?.draft.idea ?? "");
+  const [attachments, setAttachments] = useState<Attachment[]>(() => editing?.draft.attachments.map(({ id, name, purpose }) => ({
+    key: id, name: name ?? "附件暂不可用", purpose, attachmentId: id,
+    status: name ? "ready" : "error", error: name ? undefined : "请移除此附件或重新上传。",
+  })) ?? []);
   const [selectionError, setSelectionError] = useState("");
   const controllers = useRef(new Map<string, AbortController>());
   const submission = useRef<{ input: string; key: string } | undefined>(undefined);
@@ -44,22 +52,30 @@ export function CreateComposer({ limits, initialTaskId }: {
   const [submissionMessage, setSubmissionMessage] = useState("");
   const [taskId, setTaskId] = useState(initialTaskId);
 
-  async function submit() {
-    if (submitting || !idea.trim() || attachments.some((item) => item.status !== "ready")) return;
+  const hasInput = Boolean(idea.trim()) && attachments.every((item) => item.status === "ready");
+  const versionEndpoint = editing && `/api/games/${editing.game}/versions/${editing.version}/generation`;
+
+  async function submit(action: "generate" | "save" | "regenerate") {
+    if (submitting || (action !== "regenerate" && !hasInput)) return;
     const input = { idea, attachments: attachments.map((item) => ({
-      id: item.registration?.id, purpose: item.purpose,
+      id: item.attachmentId ?? item.registration?.id, purpose: item.purpose,
     })) };
-    const serialized = JSON.stringify(input);
+    const serialized = action === "regenerate" ? action : JSON.stringify(input);
     if (submission.current?.input !== serialized) {
       submission.current = { input: serialized, key: crypto.randomUUID() };
     }
     setSubmitting(true);
     setSubmissionMessage("");
     try {
-      const response = await fetch("/api/generation-tasks", {
+      const endpoint = action === "generate" ?
+        (editing ? `/api/games/${editing.game}/generation-tasks` : "/api/generation-tasks") : versionEndpoint!;
+      const payload = action === "save" ? { action, draft: input } :
+        action === "regenerate" ? { action, idempotencyKey: submission.current.key } :
+          { ...input, idempotencyKey: submission.current.key };
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...input, idempotencyKey: submission.current.key }),
+        body: JSON.stringify(payload),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -70,9 +86,15 @@ export function CreateComposer({ limits, initialTaskId }: {
         }
         return;
       }
+      if (action === "save") {
+        setSubmissionMessage("草稿已保存。");
+        return;
+      }
       submission.current = undefined;
-      setAttachments([]);
-      setIdea("");
+      if (!editing) {
+        setAttachments([]);
+        setIdea("");
+      }
       setTaskId(result.taskId);
       setSubmissionMessage("任务已加入生成队列。");
     } catch {
@@ -87,7 +109,7 @@ export function CreateComposer({ limits, initialTaskId }: {
   }
 
   async function upload(item: Attachment) {
-    if (controllers.current.has(item.key)) return;
+    if (!item.file || controllers.current.has(item.key)) return;
     const controller = new AbortController();
     controllers.current.set(item.key, controller);
     const { signal } = controller;
@@ -131,7 +153,7 @@ export function CreateComposer({ limits, initialTaskId }: {
 
   function addFiles(event: ChangeEvent<HTMLInputElement>) {
     const additions: Attachment[] = [];
-    const selected = new Set(attachments.map((item) => fileIdentity(item.file)));
+    const selected = new Set(attachments.flatMap((item) => item.file ? [fileIdentity(item.file)] : []));
     const problems = new Set<string>();
     for (const file of Array.from(event.target.files ?? [])) {
       const identity = fileIdentity(file);
@@ -146,7 +168,7 @@ export function CreateComposer({ limits, initialTaskId }: {
         continue;
       }
       selected.add(identity);
-      additions.push({ file, key: crypto.randomUUID(), purpose: "", status: "uploading" });
+      additions.push({ file, name: file.name, key: crypto.randomUUID(), purpose: "", status: "uploading" });
     }
     setSelectionError(Array.from(problems).join(" "));
     setAttachments((items) => [...items, ...additions]);
@@ -175,23 +197,26 @@ export function CreateComposer({ limits, initialTaskId }: {
         <ul aria-label="当前消息的附件">
           {attachments.map((item) => (
             <li key={item.key}>
-              <strong>{item.file.name}</strong>
+              <strong>{item.name}</strong>
               <p role="status">{item.status === "ready" ? "已上传" : item.status === "uploading" ? "上传中…" : item.error}</p>
               <label>附件用途
                 <input value={item.purpose} maxLength={250} disabled={submitting}
                   onChange={(event) => patch(item.key, { purpose: event.target.value })} />
               </label>
-              {item.status === "error" && <button type="button" onClick={() => void upload(item)}>重试</button>}
+              {item.status === "error" && item.file && <button type="button" onClick={() => void upload(item)}>重试</button>}
               <button type="button" disabled={submitting} onClick={() => remove(item.key)}>移除</button>
             </li>
           ))}
         </ul>
       )}
       <p>每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
-      <button type="button" onClick={submit}
-        disabled={submitting || !idea.trim() || attachments.some((item) => item.status !== "ready")}>
-        {submitting ? "提交中…" : "生成游戏"}
+      <button type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput}>
+        {submitting ? "提交中…" : editing ? "用编辑内容生成" : "生成游戏"}
       </button>
+      {editing && <>
+        <button type="button" disabled={submitting || !hasInput} onClick={() => void submit("save")}>保存草稿</button>
+        <button type="button" disabled={submitting} onClick={() => void submit("regenerate")}>按原输入重新生成</button>
+      </>}
       {submissionMessage && <p role="status">{submissionMessage}</p>}
       {taskId && <TaskProgress key={taskId} taskId={taskId} />}
     </section>

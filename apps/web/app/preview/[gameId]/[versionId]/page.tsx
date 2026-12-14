@@ -18,6 +18,7 @@ export default async function PreviewPage({
         <>
           <p>{version.title} · 版本 {version.number}</p>
           <Link href={`/my-games?game=${gameId}#version-history`}>返回版本历史</Link>
+          {" · "}<Link href={`/create?game=${gameId}&version=${versionId}`}>再次编辑或重新生成</Link>
           <GamePlayer gameId={gameId} versionId={versionId} runtimeOrigin={process.env.RUNTIME_ORIGIN ?? "http://127.0.0.1:8080"} />
         </>
       ) : <p>游戏暂不可用。</p>}

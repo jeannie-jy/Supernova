@@ -71,6 +71,7 @@ export default async function MyGamesPage({ searchParams }: {
                   {version.status && Object.hasOwn(publicationLabels, version.status) &&
                     <> · {publicationLabels[version.status as keyof typeof publicationLabels]}</>}
                   {" · "}<Link href={url(1, version.taskId)}>来源任务</Link>
+                  {selected.visibility !== "restricted" && <> · <Link href={`/create?game=${selected.id}&version=${version.id}`}>再次编辑或重新生成</Link></>}
                 </li>
               ))}
             </ol>

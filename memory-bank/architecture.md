@@ -227,3 +227,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 41 步作品列表与版本历史
 
 - 所有者可按公开状态浏览作品，在版本历史查看公开指针、审核状态和来源任务。预览页面与资源接口分别校验版本所有权。[作品查询](../apps/web/src/games/owned-games.ts) · [我的作品](../apps/web/app/my-games/page.tsx) · [预览页面](../apps/web/app/preview/%5BgameId%5D/%5BversionId%5D/page.tsx)
+
+## 第 42 步版本编辑与重新生成
+
+- 编辑草稿按来源版本保存，原输入从版本所关联任务的快照取得。保存草稿和生成时校验所有者、作品限制及附件归属。[版本输入](../apps/web/src/generation/version-input.ts) · [Create 编辑界面](../apps/web/app/create/composer.tsx) · [迁移](../apps/web/drizzle/0016_generation-drafts.sql)

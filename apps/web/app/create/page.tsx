@@ -3,18 +3,22 @@ import { requireUser } from "../../src/auth/session";
 import { latestGenerationTask } from "../../src/generation/progress";
 import { CreateComposer } from "./composer";
 import { generationLimits } from "../../src/generation/submit";
+import { versionInput } from "../../src/generation/version-input";
 import { logout } from "../login/actions";
 import { resendVerification } from "../verify-email/actions";
 
 export default async function CreatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ verification?: string; task?: string }>;
+  searchParams: Promise<{ verification?: string; task?: string; game?: string; version?: string }>;
 }) {
   const user = await requireUser("/create");
-  const { verification, task } = await searchParams;
+  const { verification, task, game, version } = await searchParams;
   const canGenerate = Boolean(user.emailVerifiedAt || user.hasOAuthIdentity);
-  const taskId = canGenerate ? z.uuid().safeParse(task).data ?? await latestGenerationTask(user.id) : undefined;
+  const ids = z.object({ game: z.uuid(), version: z.uuid() }).safeParse({ game, version });
+  const source = canGenerate && ids.success ? await versionInput(user.id, ids.data.game, ids.data.version) : undefined;
+  const editing = source && ids.success ? { ...ids.data, draft: source.draft } : undefined;
+  const taskId = canGenerate ? z.uuid().safeParse(task).data ?? (editing ? undefined : await latestGenerationTask(user.id)) : undefined;
   const verificationMessage = verification === "sent" ? "验证邮件已发送。" :
     verification === "limited" ? "请等待一分钟后再重试。" :
     verification === "unavailable" ? "暂时无法发送，请稍后重试。" : "";
@@ -34,7 +38,8 @@ export default async function CreatePage({
           {verificationMessage && <p role="status">{verificationMessage}</p>}
         </>
       )}
-      {canGenerate && <CreateComposer limits={generationLimits()} initialTaskId={taskId} />}
+      {canGenerate && (game || version) && !editing && <p>此版本没有可编辑的创意快照。</p>}
+      {canGenerate && <CreateComposer key={editing?.version ?? "new"} limits={generationLimits()} initialTaskId={taskId} editing={editing} />}
       <form action={logout}><button type="submit">退出登录</button></form>
     </main>
   );

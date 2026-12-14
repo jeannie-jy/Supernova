@@ -118,6 +118,12 @@ export const gameLikes = pgTable("game_likes", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
 }, (table) => [primaryKey({ columns: [table.gameId, table.userId] })]);
 
+export const generationDrafts = pgTable("generation_drafts", {
+  versionId: uuid("version_id").primaryKey().references(() => gameVersions.id, { onDelete: "cascade" }),
+  inputSnapshot: jsonb("input_snapshot").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const gameFavorites = pgTable("game_favorites", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
