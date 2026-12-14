@@ -53,7 +53,7 @@ export async function endSession() {
   cookieStore.delete(cookieName);
 }
 
-export async function requireUser(returnTo: string) {
+export async function currentUser() {
   const token = (await cookies()).get(cookieName)?.value;
   if (token) {
     const [user] = await db.select({
@@ -61,6 +61,7 @@ export async function requireUser(returnTo: string) {
       displayName: users.displayName,
       email: users.email,
       emailVerifiedAt: users.emailVerifiedAt,
+      sessionHash: sessions.tokenHash,
       hasOAuthIdentity: sql<boolean>`exists (
         select 1 from ${oauthIdentities} where ${oauthIdentities.userId} = ${users.id}
       )`,
@@ -74,5 +75,11 @@ export async function requireUser(returnTo: string) {
       ));
     if (user) return user;
   }
+  return undefined;
+}
+
+export async function requireUser(returnTo: string) {
+  const user = await currentUser();
+  if (user) return user;
   redirect(`/login?next=${encodeURIComponent(returnTo)}`);
 }

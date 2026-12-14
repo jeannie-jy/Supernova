@@ -1,6 +1,27 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "../db";
-import { oauthIdentities, users } from "../db/schema";
+import { oauthIdentities, sessions, users } from "../db/schema";
+
+export async function bindOAuthIdentity(provider: string, subject: string, sessionHash: string) {
+  return db.transaction(async (tx) => {
+    const [session] = await tx.select({ userId: sessions.userId }).from(sessions).where(and(
+      eq(sessions.tokenHash, sessionHash),
+      gt(sessions.expiresAt, new Date()),
+      isNull(sessions.revokedAt),
+    )).for("update");
+    if (!session) return false;
+
+    const [inserted] = await tx.insert(oauthIdentities)
+      .values({ provider, subject, userId: session.userId })
+      .onConflictDoNothing()
+      .returning({ userId: oauthIdentities.userId });
+    if (inserted) return true;
+
+    const [existing] = await tx.select({ userId: oauthIdentities.userId }).from(oauthIdentities)
+      .where(and(eq(oauthIdentities.provider, provider), eq(oauthIdentities.subject, subject)));
+    return existing?.userId === session.userId;
+  });
+}
 
 export async function resolveOAuthUser(
   provider: string,

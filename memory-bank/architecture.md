@@ -82,3 +82,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - GitHub 使用 Arctic 的授权码流程，读取 GitHub 账号资料和邮箱列表，再将数字用户 ID 交给共用账号关联模块。本地测试来源必须是本地 HTTP 地址，正式部署使用 GitHub 固定端点。[GitHub 客户端](../apps/web/src/auth/github.ts) · [回调](../apps/web/app/auth/oauth/github/callback/route.ts)
 - 会话查询读取是否绑定第三方身份。GitHub 无已验证邮箱的用户可以进入 Create，邮箱验证字段保留实际状态。[会话模块](../apps/web/src/auth/session.ts) · [Create](../apps/web/app/create/page.tsx)
+
+## 第 10 步第三方账号绑定
+
+- 两个提供方共享显式绑定规则。账号设置表单通过同源 POST 发起绑定，沿用各提供方的回调，并附带站内会话摘要。[账号设置](../apps/web/app/settings/account/page.tsx) · [绑定规则](../apps/web/src/auth/oauth-binding.ts) · [迁移](../apps/web/drizzle/0004_oauth-binding.sql)
+- 完成绑定前校验浏览器与原始会话。写入事务锁定有效的会话记录，通过唯一约束保护提供方身份归属及同一个用户对同一提供方的绑定。[身份关联](../apps/web/src/auth/oauth-identity.ts)

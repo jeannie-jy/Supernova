@@ -5,13 +5,15 @@ import { googleBrowserCookie, googleCallbackURL, googleConfiguration } from "../
 import { consumeOAuthAttempt } from "../../../../../src/auth/oauth-attempts";
 import { resolveOAuthUser } from "../../../../../src/auth/oauth-identity";
 import { startSession } from "../../../../../src/auth/session";
+import { accountSettings, finishOAuthBinding } from "../../../../../src/auth/oauth-binding";
 
 export async function GET(request: Request) {
   let returnTo = "/create";
   const current = new URL(request.url);
 
+  let binding = false;
   function failure(reason: string) {
-    const target = new URL("/login", current);
+    const target = new URL(binding ? accountSettings : "/login", current);
     target.searchParams.set("next", returnTo);
     target.searchParams.set("oauth", reason);
     return NextResponse.redirect(target);
@@ -25,6 +27,7 @@ export async function GET(request: Request) {
     const attempt = await consumeOAuthAttempt("google", state, browser);
     if (!attempt) return failure("invalid");
     returnTo = attempt.returnTo;
+    binding = Boolean(attempt.bindingSessionHash);
     if (current.searchParams.get("error")) return failure("cancelled");
 
     const callback = googleCallbackURL();
@@ -38,6 +41,10 @@ export async function GET(request: Request) {
     const claims = tokens.claims();
     if (!claims?.sub) return failure("invalid");
 
+    if (attempt.bindingSessionHash) {
+      const result = await finishOAuthBinding("google", claims.sub, attempt.bindingSessionHash);
+      return failure(result);
+    }
     const email = claims.email_verified === true && typeof claims.email === "string"
       ? claims.email.trim().toLowerCase()
       : null;

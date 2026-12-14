@@ -20,7 +20,7 @@ export default async function LoginPage({
         <p><a href={`/auth/oauth/github/start?next=${encodeURIComponent(returnTo)}`}>使用 GitHub 继续</a></p>
       )}
       {oauth && <p role="alert">{oauth === "conflict"
-        ? "此邮箱关联现有账号，请使用已有方式登录。"
+        ? "此邮箱关联现有账号，请使用已有方式登录，再到账号设置绑定。"
         : "第三方登录未完成，请重试。"}</p>}
       <p><Link href="/forgot-password">忘记密码</Link></p>
       <Link href="/register">注册</Link>

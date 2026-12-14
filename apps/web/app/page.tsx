@@ -13,6 +13,7 @@ export default function Home() {
       <nav aria-label="账号">
         <Link href="/create">Create</Link>{" "}
         <Link href="/my-games">我的作品</Link>{" "}
+        <Link href="/settings/account">账号设置</Link>{" "}
         <Link href="/login">登录</Link>{" "}
         <Link href="/register">注册</Link>
       </nav>

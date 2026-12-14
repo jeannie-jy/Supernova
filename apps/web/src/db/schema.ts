@@ -51,6 +51,7 @@ export const oauthAttempts = pgTable("oauth_attempts", {
   returnTo: text("return_to").notNull(),
   verifier: text("verifier").notNull(),
   nonce: text("nonce").notNull(),
+  bindingSessionHash: text("binding_session_hash"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
 });
