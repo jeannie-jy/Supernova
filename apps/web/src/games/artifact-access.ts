@@ -1,0 +1,128 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { currentUser } from "../auth/session";
+import { db } from "../db";
+import { games, gameVersions } from "../db/schema";
+
+const lifetimeSeconds = 90;
+const start = z.object({ gameId: z.uuid(), versionId: z.uuid().optional() });
+const ticketData = z.object({
+  gameId: z.uuid(),
+  versionId: z.uuid(),
+  viewer: z.uuid().nullable(),
+  expires: z.int().positive(),
+});
+type Ticket = z.infer<typeof ticketData>;
+
+export const artifactHeaders = { "Cache-Control": "private, no-store" };
+
+function sign(data: string) {
+  const secret = process.env.RUNTIME_TICKET_SECRET;
+  if (!secret || Buffer.byteLength(secret) < 32) throw new Error("RUNTIME_TICKET_SECRET must be at least 32 bytes.");
+  return createHmac("sha256", secret).update(data).digest();
+}
+
+function parseTicket(ticket: string) {
+  const [body, signature, extra] = ticket.split(".");
+  if (!body || !signature || extra !== undefined) return undefined;
+  const hash = sign(body);
+  const actual = Buffer.from(signature, "base64url");
+  if (signature !== actual.toString("base64url") || actual.length !== hash.length ||
+    !timingSafeEqual(hash, actual)) return undefined;
+
+  const parsed = ticketData.safeParse(JSON.parse(Buffer.from(body, "base64url").toString()));
+  return parsed.success && parsed.data.expires > Date.now() ? parsed.data : undefined;
+}
+
+async function authorizedVersion(gameId: string, versionId?: string, viewer?: string) {
+  if (viewer && !versionId) return undefined;
+  const [version] = await db.select({
+    id: gameVersions.id,
+    protocolVersion: gameVersions.runtimeProtocolVersion,
+    manifestKey: gameVersions.manifestObjectKey,
+    manifestSha256: gameVersions.manifestSha256,
+    resources: gameVersions.resourceIndex,
+  }).from(games).innerJoin(
+    gameVersions,
+    and(eq(gameVersions.gameId, games.id), versionId
+      ? eq(gameVersions.id, versionId)
+      : eq(gameVersions.id, games.currentPublishedVersionId)),
+  ).where(and(
+    eq(games.id, gameId),
+    viewer
+      ? eq(games.ownerId, viewer)
+      : and(eq(games.visibility, "published"), eq(gameVersions.id, games.currentPublishedVersionId)),
+  ));
+  return version;
+}
+
+async function signObjects(keys: string[], expiresIn = lifetimeSeconds) {
+  const { S3_PUBLIC_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = process.env;
+  if (!S3_PUBLIC_ENDPOINT || !S3_BUCKET || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY) {
+    throw new Error("Object storage signing configuration is incomplete.");
+  }
+
+  const client = new S3Client({
+    endpoint: S3_PUBLIC_ENDPOINT,
+    forcePathStyle: true,
+    region: process.env.S3_REGION ?? "us-east-1",
+    credentials: { accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY },
+  });
+  try {
+    return await Promise.all(keys.map((key) => getSignedUrl(
+      client, new GetObjectCommand({ Bucket: S3_BUCKET, Key: key }), { expiresIn },
+    )));
+  } finally {
+    client.destroy();
+  }
+}
+
+export async function startArtifactAccess(gameId: string, versionId?: string) {
+  if (!start.safeParse({ gameId, versionId }).success) return undefined;
+  const user = versionId ? await currentUser() : undefined;
+  if (versionId && !user) return undefined;
+  const version = await authorizedVersion(gameId, versionId, user?.id);
+  if (!version) return undefined;
+
+  const ticket: Ticket = {
+    gameId, versionId: version.id, viewer: user?.id ?? null,
+    expires: Date.now() + lifetimeSeconds * 1_000,
+  };
+  const body = Buffer.from(JSON.stringify(ticket)).toString("base64url");
+  const [manifestUrl] = await signObjects([version.manifestKey]);
+  return {
+    gameId, versionId: version.id, protocolVersion: version.protocolVersion,
+    manifestUrl, manifestSha256: version.manifestSha256,
+    ticket: `${body}.${sign(body).toString("base64url")}`,
+  };
+}
+
+const exchange = z.object({
+  ticket: z.string().max(1_024),
+  paths: z.array(z.string().min(1).max(512)).min(1).max(101),
+});
+const savedResources = z.array(z.object({ path: z.string() }));
+
+export async function exchangeArtifactAccess(input: unknown) {
+  const request = exchange.safeParse(input);
+  if (!request.success) return undefined;
+  const ticket = parseTicket(request.data.ticket);
+  if (!ticket) return undefined;
+  if (ticket.viewer && (await currentUser())?.id !== ticket.viewer) return undefined;
+
+  const version = await authorizedVersion(ticket.gameId, ticket.versionId, ticket.viewer ?? undefined);
+  if (!version) return undefined;
+  const resources = savedResources.parse(version.resources);
+  const registered = new Set(resources.map((resource) => resource.path));
+  const paths = [...new Set(request.data.paths)];
+  if (paths.some((path) => !registered.has(path))) return undefined;
+
+  const remainingSeconds = Math.floor((ticket.expires - Date.now()) / 1_000);
+  if (remainingSeconds < 1) return undefined;
+  const prefix = `games/${ticket.gameId}/versions/${ticket.versionId}/`;
+  const urls = await signObjects(paths.map((path) => prefix + path), remainingSeconds);
+  return { resources: paths.map((path, index) => ({ path, url: urls[index] })) };
+}

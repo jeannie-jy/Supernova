@@ -116,3 +116,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Worker 按作品与版本限定对象键，先写 bundle 和素材，最后写 manifest。条件写入避免覆盖，读回结果按大小与 SHA-256 核对。所有产物通过校验后登记数据库版本，重试复用已存在的相同版本。[对象存储与版本登记](../apps/worker/src/version-artifacts.ts)
 - 本地 CLI 从配置读取 MinIO 端点、桶和凭据。桶由环境预先创建，CLI 接受产物目录、尝试 ID 和版本号。[登记入口](../apps/worker/src/register-version.ts)
+
+## 第 17 步游戏资源授权
+
+- 公开 Play 查询作品当前发布的版本，私有预览查询所有者指定的版本。API 返回 manifest 的签名地址和摘要，并签发有效期 90 秒的 HMAC 启动票据。票据绑定作品、版本以及预览者身份。[授权逻辑](../apps/web/src/games/artifact-access.ts)
+- 资源兑换重新查询访问资格，只为已登记的 bundle 和素材路径签名，地址有效期受票据剩余时间限制。Web 通过外部可访问的存储地址签名，Worker 用内部端点登记产物。[资源兑换](../apps/web/app/api/runtime/resources/route.ts) · [环境示例](../.env.example)
