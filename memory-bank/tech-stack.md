@@ -8,10 +8,11 @@
 | --- | --- | --- |
 | 前端与 API | Next.js App Router、React、TypeScript、Tailwind CSS、Zod | Home、详情、Play、Create、我的作品和治理后台集中在一个 Web 应用。用 Route Handlers 处理 OAuth、任务与上传签名等接口。Zod 校验 API、Agent 输出和产物协议。 |
 | 用户与会话 | PostgreSQL 会话、Argon2id、Google 采用 openid-client、GitHub 采用 Arctic | 现成协议库负责授权交换和校验，站内服务负责显式账号绑定与冲突处理。`/admin` 使用独立密码校验和管理员会话。 |
+| 事务邮件 | Nodemailer 与 SMTP，本地使用 Mailpit | 统一发送邮箱验证与密码重置邮件。本地可在 Mailpit 中复验链接，试用环境配置实际事务 SMTP 服务。 |
 | 业务数据 | PostgreSQL、Drizzle ORM 和 SQL 迁移 | 作品、版本、生成尝试、审核、用量与互动数据同库。用事务和唯一约束处理并发绑定、重复提交、游玩去重和版本切换。首版通过 `ILIKE`、`pg_trgm` 和标签索引支持搜索筛选。 |
 | 异步执行 | 独立 Node.js Worker、pg-boss | 用 PostgreSQL 排队，支持限并发、到期回收和延迟重试。HTTP 提交返回任务 ID，Create 以短轮询增量读取已持久化的进度和日志。 |
 | Agent 编排 | LangGraph.js `StateGraph`、PostgreSQL checkpointer | 用显式节点和条件边组织多个 Agent，支持从任务尝试的检查点恢复，并保留有限次测试修复循环。 |
-| 模型与审核 | OpenAI Node.js SDK、Responses API、Moderation API | 先配置支持视觉的模型处理素材、支持结构化输出的模型产出策划和生成结果。模型 ID 由环境配置，步骤只依赖平台的类型化接口。文本、图片和视频采样结果走审核，判断不确定时进入人工队列。 |
+| 模型与审核 | OpenAI Node.js SDK、Responses API、Images API、Moderation API | 视觉模型处理素材，结构化输出模型产出策划和规则，生图模型生成角色、道具和背景。模型 ID 由环境配置。文本、图片及视频采样结果走审核，判断不确定时进入人工队列。 |
 | 上传与对象存储 | AWS SDK for JavaScript v3、S3 兼容接口。本地 MinIO，线上优先托管 S3 兼容存储 | 浏览器用短时签名上传到私有区域，服务端在入队前确认对象归属与实际格式。文件可用原生文本读取和 PDF.js 提取文本，图片用 Sharp 规范化，视频用 FFmpeg/ffprobe 提取关键帧和音轨。对有声视频可转写后纳入素材理解与审核。 |
 | 测试与观测 | Vitest、Playwright、Pino | 测图节点输入输出、任务恢复、端到端发布和 Play 网络来源。结构化日志以任务、尝试、节点和作品版本关联，平台数据库保存面向用户的进度与成本。 |
 | 部署 | pnpm workspace、Docker Compose、Linux 长驻容器、Caddy | 本地一键启动 Web、Worker、PostgreSQL、MinIO 和运行域服务。真实试用将 Web 和 Worker 独立运行，可使用托管 PostgreSQL 与对象存储。应用域与游戏运行域使用独立源。 |
@@ -32,7 +33,8 @@ flowchart TD
     A[输入审核与附件预处理] --> B[素材理解 Agent]
     B --> C[游戏策划 Agent]
     C --> D[游戏生成 Agent]
-    D --> E[结构校验与打包]
+    D --> M[按需生图与素材审核]
+    M --> E[结构校验与打包]
     E --> F[隔离测试与测试 Agent 诊断]
     F -->|通过| G[上传产物并登记版本]
     F -->|可修复且预算内| D
@@ -49,6 +51,8 @@ flowchart TD
 ## 3. 运行时选择
 
 **推荐受限的 2D 游戏规则 + Phaser + esbuild。** 生成 Agent 输出由 Zod 校验的版本化游戏定义，描述场景、实体、控制方式、碰撞和胜负条件。平台使用固定的 TypeScript 入口与 Phaser 运行时，将规则编译进每个作品独立的浏览器 bundle。图片和音频等资产作为独立对象，由 manifest 指向。首版明确支持的玩法原语，遇到未支持的机制时向创作者提示。
+
+平台跳跃使用 Phaser Arcade Physics 的重力、跳跃和平台碰撞。生图由编排器在规则与图片需求通过校验后按需调用。按尝试和素材需求复用已审核的生图结果，降低修复循环重复调用的成本。模型用量单独记录文字、视觉、转写和生图类别。
 
 游戏由独立运行域的 sandboxed iframe 加载，宿主只接收经过校验的就绪、结束和错误消息。构建与 Playwright 验证使用限时、限资源的隔离执行环境。浏览器仅允许访问用于游戏分发的资源端点。受限规则能减少模型生成结果的差异，并使 Remix 改动可审计。它的取舍是新增玩法需要扩展规则与运行时。
 
