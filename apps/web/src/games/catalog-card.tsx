@@ -46,7 +46,7 @@ export function GameFacts({ game, returnTo, signedIn }: {
         </form>
       ) : <Link href={`/login?next=${encodeURIComponent(returnTo)}`}>点赞</Link>}
       <FavoriteControl game={game} returnTo={returnTo} signedIn={signedIn} />
-      <span>游玩 0</span>
+      <span>游玩 {game.plays}</span>
       {game.tags.length > 0 && (
         <ul className={styles.tags} aria-label="标签">
           {game.tags.map((tag, index) => <li key={`${tag}-${index}`}>{tag}</li>)}

@@ -146,3 +146,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 23 步作品收藏
 
 - 收藏以用户和作品为组合主键。私有列表只读取当前用户的收藏。新增时检查作品公开状态，取消时按当前用户和作品删除。已下架或受限作品显示不可用条目并保留取消入口。[数据库迁移](../apps/web/drizzle/0008_game-favorites.sql) · [收藏操作](../apps/web/src/games/favorite-action.ts) · [我的收藏](../apps/web/app/favorites/page.tsx)
+
+## 第 24 步公开游玩计数
+
+- 公开启动票据绑定游玩会话，浏览器在当前标签页保存会话以跨刷新去重。收到沙箱就绪消息后上报。Play API 校验票据与当前发布版本，按作品和会话的组合主键幂等登记。[播放器](../apps/web/src/games/player.tsx) · [资源授权与计数](../apps/web/src/games/artifact-access.ts) · [数据库迁移](../apps/web/drizzle/0009_game-plays.sql)

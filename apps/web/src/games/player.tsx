@@ -12,6 +12,7 @@ const accessSchema = z.object({
   manifestUrl: z.url(),
   manifestSha256: z.string().regex(/^[0-9a-f]{64}$/),
   ticket: z.string(),
+  playSession: z.uuid().optional(),
 });
 const resourcesSchema = z.object({
   resources: z.array(z.object({ path: z.string(), url: z.url() })),
@@ -48,6 +49,8 @@ export function GamePlayer({
   const channel = useRef<MessagePort | undefined>(undefined);
   const loading = useRef<AbortController | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const playSession = useRef<string | null>(null);
+  const loadedSession = useRef(false);
   const [status, setStatus] = useState<Status>("loading");
   const [score, setScore] = useState<number>();
   const [run, setRun] = useState(0);
@@ -68,6 +71,7 @@ export function GamePlayer({
     };
   }, []);
   const runner = new URL("/runner.html", runtimeOrigin);
+  const sessionKey = `supernova-play:${gameId}`;
 
   async function load() {
     stopLoading();
@@ -87,13 +91,22 @@ export function GamePlayer({
     setStatus("loading");
     try {
       const gamePath = `/api/games/${encodeURIComponent(gameId)}`;
+      if (!versionId && !loadedSession.current) {
+        loadedSession.current = true;
+        try { playSession.current = sessionStorage.getItem(sessionKey); } catch {}
+      }
+      const sessionQuery = playSession.current ? "?" + new URLSearchParams({ session: playSession.current }) : "";
       const accessPath = versionId
         ? `${gamePath}/versions/${encodeURIComponent(versionId)}/preview`
-        : `${gamePath}/play`;
+        : `${gamePath}/play${sessionQuery}`;
       const response = await fetch(accessPath, { cache: "no-store", signal });
       if (response.status === 404) return fail("unavailable");
       if (!response.ok) throw new Error("Game unavailable.");
       const access = accessSchema.parse(await response.json());
+      if (!versionId && access.playSession && !signal.aborted) {
+        playSession.current = access.playSession;
+        try { sessionStorage.setItem(sessionKey, access.playSession); } catch {}
+      }
       const manifestResponse = await fetch(access.manifestUrl, { credentials: "omit", signal });
       if ([401, 403].includes(manifestResponse.status)) return fail("expired");
       if (!manifestResponse.ok) throw new Error("Manifest download failed.");
@@ -137,6 +150,7 @@ export function GamePlayer({
       const handshake = new MessageChannel();
       channel.current = handshake.port1;
       const nonce = crypto.randomUUID();
+      let reported = false;
       handshake.port1.onmessage = (event) => {
         const parsed = eventSchema.safeParse(event.data);
         if (!parsed.success || parsed.data.nonce !== nonce || channel.current !== handshake.port1) return;
@@ -144,6 +158,15 @@ export function GamePlayer({
         if (message.type === "ready") {
           clearTimeout(timer.current);
           setStatus("ready");
+          if (!versionId && !reported && access.playSession) {
+            reported = true;
+            void fetch(`${gamePath}/play`, {
+              method: "POST",
+              keepalive: true,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ticket: access.ticket }),
+            }).catch(() => undefined);
+          }
         }
         else if (message.type === "score") setScore(message.score);
         else if (message.type === "end") setStatus(message.result);
@@ -161,6 +184,10 @@ export function GamePlayer({
 
   function restart() {
     stopLoading();
+    if (!versionId && (status === "won" || status === "lost")) {
+      playSession.current = null;
+      try { sessionStorage.removeItem(sessionKey); } catch {}
+    }
     setScore(undefined);
     setStatus("loading");
     setRun((previous) => previous + 1);

@@ -127,6 +127,12 @@ export const gameFavorites = pgTable("game_favorites", {
   index("game_favorites_game_idx").on(table.gameId),
 ]);
 
+export const gamePlays = pgTable("game_plays", {
+  gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+  sessionId: uuid("session_id").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.gameId, table.sessionId] })]);
+
 export const publicationRequests = pgTable("publication_requests", {
   id: uuid("id").defaultRandom().primaryKey(),
   gameId: uuid("game_id").notNull(),

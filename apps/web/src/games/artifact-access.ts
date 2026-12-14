@@ -1,11 +1,11 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { currentUser } from "../auth/session";
 import { db } from "../db";
-import { games, gameVersions } from "../db/schema";
+import { gamePlays, games, gameVersions } from "../db/schema";
 
 const lifetimeSeconds = 90;
 const start = z.object({ gameId: z.uuid(), versionId: z.uuid().optional() });
@@ -13,6 +13,7 @@ const ticketData = z.object({
   gameId: z.uuid(),
   versionId: z.uuid(),
   viewer: z.uuid().nullable(),
+  playSession: z.uuid().optional(),
   expires: z.int().positive(),
 });
 type Ticket = z.infer<typeof ticketData>;
@@ -80,7 +81,7 @@ async function signObjects(keys: string[], expiresIn = lifetimeSeconds) {
   }
 }
 
-export async function startArtifactAccess(gameId: string, versionId?: string) {
+export async function startArtifactAccess(gameId: string, versionId?: string, playSession?: string | null) {
   if (!start.safeParse({ gameId, versionId }).success) return undefined;
   const user = versionId ? await currentUser() : undefined;
   if (versionId && !user) return undefined;
@@ -89,15 +90,37 @@ export async function startArtifactAccess(gameId: string, versionId?: string) {
 
   const ticket: Ticket = {
     gameId, versionId: version.id, viewer: user?.id ?? null,
+    playSession: versionId ? undefined : z.uuid().safeParse(playSession).data ?? randomUUID(),
     expires: Date.now() + lifetimeSeconds * 1_000,
   };
   const body = Buffer.from(JSON.stringify(ticket)).toString("base64url");
   const [manifestUrl] = await signObjects([version.manifestKey]);
   return {
     gameId, versionId: version.id, protocolVersion: version.protocolVersion,
+    playSession: ticket.playSession,
     manifestUrl, manifestSha256: version.manifestSha256,
     ticket: `${body}.${sign(body).toString("base64url")}`,
   };
+}
+
+export async function recordPublicPlay(gameId: string, input: unknown) {
+  const request = z.object({ ticket: z.string().max(1_024) }).safeParse(input);
+  if (!request.success) return false;
+  const ticket = parseTicket(request.data.ticket);
+  if (!ticket?.playSession || ticket.viewer || ticket.gameId !== gameId) return false;
+  const sessionId = ticket.playSession;
+
+  return db.transaction(async (tx) => {
+    const [game] = await tx.select({ id: games.id }).from(games).where(and(
+      eq(games.id, gameId),
+      eq(games.visibility, "published"),
+      eq(games.currentPublishedVersionId, ticket.versionId),
+    )).for("share");
+    if (!game) return false;
+
+    await tx.insert(gamePlays).values({ gameId, sessionId }).onConflictDoNothing();
+    return true;
+  });
 }
 
 const exchange = z.object({

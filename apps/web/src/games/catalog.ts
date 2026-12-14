@@ -1,7 +1,7 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
-import { gameFavorites, gameLikes, games, users } from "../db/schema";
+import { gameFavorites, gameLikes, gamePlays, games, users } from "../db/schema";
 
 export const catalogPageSize = 12;
 export const publishedGameCondition = and(
@@ -27,7 +27,7 @@ const selection = {
 
 function withMetadata(row: {
   id: string; author: string; publishedAt: Date | null; metadata: unknown;
-  likes: number; liked: boolean; favorited: boolean;
+  likes: number; liked: boolean; favorited: boolean; plays: number;
 }) {
   const { metadata, ...game } = row;
   const source = metadata && typeof metadata === "object" ? metadata : {};
@@ -40,6 +40,7 @@ function selectionFor(userId?: string) {
   return {
     ...selection,
     likes: sql<number>`(select count(*) from ${gameLikes} where ${gameLikes.gameId} = ${games.id})`.mapWith(Number),
+    plays: sql<number>`(select count(*) from ${gamePlays} where ${gamePlays.gameId} = ${games.id})`.mapWith(Number),
     liked: sql<boolean>`exists (
       select 1 from ${gameLikes} where ${gameLikes.gameId} = ${games.id} and ${gameLikes.userId} = ${userId ?? null}
     )`,
