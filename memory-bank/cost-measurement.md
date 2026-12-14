@@ -4,7 +4,7 @@
 
 ## 采样
 
-1. 配置试用环境的 `OPENAI_API_KEY`，从模型提供方价目表核对实际模型的价格，填写 `GENERATION_PRICING_JSON`。价目表中的费率以纳美元为单位，`input`、`cached`、`output`、`imageInput` 和 `imageOutput` 按 token 计价，`second` 按秒计价。记录价目表来源和版本。
+1. 配置试用环境的 `OPENAI_API_KEY`，从模型提供方价目表核对实际模型的价格，填写 `GENERATION_PRICING_JSON`。价目表中的费率以纳美元为单位，`input`、`cached`、`output`、`imageInput`、`imageOutput` 和 `audioInput` 按 token 计价，`second` 按秒计价。记录价目表来源和版本。
 2. 创建至少三类独立任务并保留任务 ID。使用文字生成短局收集游戏、使用参考图生成平台跳跃游戏，以及使用有声 MP4 并要求 AI 生成图片的游戏。通过私有预览验收成功产物。
 3. 在试用范围内加入可恢复失败和重试样本。记录产生费用的失败任务，重试沿用原任务 ID。将所有符合口径的任务列入同一次汇总。
 4. 在可访问相同 PostgreSQL 的终端运行 `pnpm --filter @supernova/worker measure:cost <人数> <每人每月成功次数> <任务 ID> [更多任务 ID]`。Compose 环境可在 Worker 容器内运行该命令。

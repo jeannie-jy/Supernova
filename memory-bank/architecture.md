@@ -272,3 +272,4 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Worker 的测算命令按任务 ID 读取计费账本，将同一任务的所有尝试计入费用。输出各计费类别、待核对调用及已知成本推算。[测算脚本](../apps/worker/scripts/measure-generation-cost.mjs) · [测算步骤](./cost-measurement.md)
 - Worker 的默认生图模型为 `gpt-image-2.6-flare`。Compose 将文字、视觉、生图和转写的模型配置传给 Worker。[Compose 配置](../compose.yaml)
+- 计费账本支持分别按文本 token、音频 token 或供应商返回的音频时长核算转写调用。[模型计费](../apps/worker/src/model-budget.ts)

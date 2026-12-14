@@ -323,3 +323,4 @@ npm.cmd exec --package=pnpm@11.25.0 -- pnpm test:e2e
 - 成本汇总脚本已用 PostgreSQL 样本验证。汇总包含失败与成功尝试、重复任务 ID 去重及待核对调用，并可按预计试用规模推算月支出。
 - 实测等待试用环境的模型密钥。测算结果和月预算尚待确认。[测算步骤](./cost-measurement.md)
 - 核对供应商停用记录后，将默认生图模型更新为 `gpt-image-2.6-flare`，并使 Compose 支持覆盖测算使用的模型。Worker 构建及 Compose 配置检查通过。
+- 按 SDK 的转写用量结构补充音频 token 费率。Worker 构建及本地计价样本验证通过，缺少音频费率时标记为待核对。

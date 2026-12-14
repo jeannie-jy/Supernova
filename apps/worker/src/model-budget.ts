@@ -16,7 +16,7 @@ const usageSchema = z.object({
   input_tokens: count.optional(),
   output_tokens: count.optional(),
   input_tokens_details: z.object({
-    cached_tokens: count.optional(), text_tokens: count.optional(), image_tokens: count.optional(),
+    cached_tokens: count.optional(), text_tokens: count.optional(), image_tokens: count.optional(), audio_tokens: count.optional(),
   }).optional(),
   output_tokens_details: z.object({ text_tokens: count.optional(), image_tokens: count.optional() }).optional(),
   seconds: z.number().nonnegative().max(3600).optional(),
@@ -25,7 +25,7 @@ const pricingSchema = z.object({
   version: z.string().min(1).max(100),
   rates: z.record(z.string(), z.object({
     input: count.optional(), cached: count.optional(), output: count.optional(),
-    imageInput: count.optional(), imageOutput: count.optional(), second: count.optional(),
+    imageInput: count.optional(), imageOutput: count.optional(), audioInput: count.optional(), second: count.optional(),
   })),
 });
 
@@ -93,10 +93,12 @@ function estimate(
   }
   if (usage.input_tokens === undefined || usage.output_tokens === undefined) return;
   const inputImage = usage.input_tokens_details?.image_tokens ?? 0;
+  const inputAudio = usage.input_tokens_details?.audio_tokens ?? 0;
   const outputImage = usage.output_tokens_details?.image_tokens ?? 0;
   const cached = usage.input_tokens_details?.cached_tokens ?? 0;
   const buckets = [
-    [usage.input_tokens - inputImage - cached, rate.input], [cached, rate.cached ?? rate.input],
+    [usage.input_tokens - inputImage - inputAudio - cached, rate.input], [cached, rate.cached ?? rate.input],
+    [inputAudio, rate.audioInput],
     [usage.output_tokens - outputImage, rate.output], [inputImage, rate.imageInput], [outputImage, rate.imageOutput],
   ] as const;
   if (buckets.some(([units, price]) => units < 0 || (units > 0 && price === undefined))) return;
