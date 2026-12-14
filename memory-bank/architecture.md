@@ -231,3 +231,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 42 步版本编辑与重新生成
 
 - 编辑草稿按来源版本保存，原输入从版本所关联任务的快照取得。保存草稿和生成时校验所有者、作品限制及附件归属。[版本输入](../apps/web/src/generation/version-input.ts) · [Create 编辑界面](../apps/web/app/create/composer.tsx) · [迁移](../apps/web/drizzle/0016_generation-drafts.sql)
+
+## 第 43 步发布资料
+
+- 发布表单以版本的策划结果和已登记图片作为默认值。提交时锁定作品、递增发布修订并保存资料快照。所有者可读取最新版申请及审核原因。[发布资料服务](../apps/web/src/games/publication.ts)
