@@ -10,6 +10,9 @@ const errors: Record<string, string> = {
   unsupported_format: "不支持该文件格式。",
   format_mismatch: "文件内容与扩展名不符。请移除后选择正确文件。",
   upload_expired: "上传已过期。请移除后重新添加。",
+  concurrent_limit: "已有任务在等待或运行，请等其中一项结束后再提交。",
+  invalid_attachments: "部分附件暂不可用，请移除后重新上传。",
+  invalid_input: "请检查创意和附件用途。",
 };
 const accept = Object.keys(attachmentFormats).map((key) => "." + key).join(",");
 
@@ -28,11 +31,51 @@ function fileIdentity(file: File) {
   return JSON.stringify([file.name, file.size, file.lastModified]);
 }
 
-export function CreateComposer() {
+export function CreateComposer({ limits }: { limits: { daily: number; concurrent: number } }) {
   const [idea, setIdea] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [selectionError, setSelectionError] = useState("");
   const controllers = useRef(new Map<string, AbortController>());
+  const submission = useRef<{ input: string; key: string } | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+  const [submissionMessage, setSubmissionMessage] = useState("");
+
+  async function submit() {
+    if (submitting || !idea.trim() || attachments.some((item) => item.status !== "ready")) return;
+    const input = { idea, attachments: attachments.map((item) => ({
+      id: item.registration?.id, purpose: item.purpose,
+    })) };
+    const serialized = JSON.stringify(input);
+    if (submission.current?.input !== serialized) {
+      submission.current = { input: serialized, key: crypto.randomUUID() };
+    }
+    setSubmitting(true);
+    setSubmissionMessage("");
+    try {
+      const response = await fetch("/api/generation-tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...input, idempotencyKey: submission.current.key }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (result.error === "daily_limit" && result.retryAt) {
+          setSubmissionMessage(`已达每日生成上限。可在 ${new Date(result.retryAt).toLocaleString()} 后继续。`);
+        } else {
+          setSubmissionMessage(errors[result.error] ?? "提交失败，请重试。");
+        }
+        return;
+      }
+      submission.current = undefined;
+      setAttachments([]);
+      setIdea("");
+      setSubmissionMessage("任务已加入生成队列。");
+    } catch {
+      setSubmissionMessage("提交失败，请重试。");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   function patch(key: string, update: Partial<Attachment>) {
     setAttachments((items) => items.map((item) => item.key === key ? { ...item, ...update } : item));
@@ -115,11 +158,11 @@ export function CreateComposer() {
     <section aria-labelledby="create-composer-title" className={styles.composer}>
       <h2 id="create-composer-title">描述你的游戏</h2>
       <label>游戏创意
-        <textarea value={idea} onChange={(event) => setIdea(event.target.value)}
+        <textarea value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
           rows={5} placeholder="描述玩法、角色、风格或获胜条件" />
       </label>
       <label>添加附件
-        <input aria-describedby="attachment-limits" type="file" accept={accept} multiple onChange={addFiles} />
+        <input aria-describedby="attachment-limits" type="file" accept={accept} multiple disabled={submitting} onChange={addFiles} />
       </label>
       <p id="attachment-limits">最多 {maxAttachments} 个附件。TXT、MD、PDF、PNG、JPEG、WebP 最大 10 MiB，MP4 最大 30 MiB。</p>
       {selectionError && <p role="alert">{selectionError}</p>}
@@ -130,14 +173,21 @@ export function CreateComposer() {
               <strong>{item.file.name}</strong>
               <p role="status">{item.status === "ready" ? "已上传" : item.status === "uploading" ? "上传中…" : item.error}</p>
               <label>附件用途
-                <input value={item.purpose} onChange={(event) => patch(item.key, { purpose: event.target.value })} />
+                <input value={item.purpose} maxLength={250} disabled={submitting}
+                  onChange={(event) => patch(item.key, { purpose: event.target.value })} />
               </label>
               {item.status === "error" && <button type="button" onClick={() => void upload(item)}>重试</button>}
-              <button type="button" onClick={() => remove(item.key)}>移除</button>
+              <button type="button" disabled={submitting} onClick={() => remove(item.key)}>移除</button>
             </li>
           ))}
         </ul>
       )}
+      <p>每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
+      <button type="button" onClick={submit}
+        disabled={submitting || !idea.trim() || attachments.some((item) => item.status !== "ready")}>
+        {submitting ? "提交中…" : "生成游戏"}
+      </button>
+      {submissionMessage && <p role="status">{submissionMessage}</p>}
     </section>
   );
 }

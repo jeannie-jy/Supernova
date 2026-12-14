@@ -163,3 +163,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 解析服务只连接内部网络，容器限制 CPU、内存和进程数。服务用 Poppler 处理 PDF、FFmpeg 处理图像与视频，限制暂存体积、运行时间、PDF 页数、像素和视频时长。[解析服务](../infra/attachment-parser/server.mjs) · [容器](../infra/attachment-parser/Dockerfile) · [Compose](../compose.yaml)
 - Worker 校验附件归属与对象摘要后传入受控解析端点，返回带附件 ID 的结果。有声视频可由调用方提供转写器处理 WAV。[Worker 接口](../apps/worker/src/attachment-parser.ts)
+
+## 第 28 步任务提交与队列
+
+- 任务提交持有账号行锁，依次检查幂等键、每日额度、并发和附件归属。pg-boss 使用 Drizzle 事务适配器，以首次尝试 ID 作为消息 ID，随业务数据一同提交。[任务事务](../apps/web/src/generation/submit.ts) · [请求处理](../apps/web/src/generation/request.ts)
+- 迁移入口初始化 pg-boss 的独立 schema 和生成队列。Create 在网络失败时保留请求幂等键，按服务端响应展示提交结果及额度提示。[队列配置](../apps/web/src/generation/queue.ts) · [迁移入口](../apps/web/scripts/migrate.mjs) · [输入组件](../apps/web/app/create/composer.tsx)
