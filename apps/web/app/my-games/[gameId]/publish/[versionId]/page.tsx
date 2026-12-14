@@ -7,16 +7,17 @@ import { publicationForm, publicationMetadata, submitPublication } from "../../.
 
 export default async function PublishPage({ params, searchParams }: {
   params: Promise<{ gameId: string; versionId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; mode?: string }>;
 }) {
   const ids = z.object({ gameId: z.uuid(), versionId: z.uuid() }).safeParse(await params);
   if (!ids.success) notFound();
   const { gameId, versionId } = ids.data;
-  const destination = `/my-games/${gameId}/publish/${versionId}`;
+  const { error, mode } = await searchParams;
+  const editing = mode === "edit";
+  const destination = `/my-games/${gameId}/publish/${versionId}${editing ? "?mode=edit" : ""}`;
   const user = await requireUser(destination);
   const state = await publicationForm(user.id, gameId, versionId);
   if (!state) notFound();
-  const { error } = await searchParams;
 
   async function submit(data: FormData) {
     "use server";
@@ -27,15 +28,15 @@ export default async function PublishPage({ params, searchParams }: {
       instructions: data.get("instructions"), coverAssetId: data.get("cover") || null,
       allowRemix: data.get("allowRemix") === "on",
     });
-    if (!metadata.success) redirect(destination + "?error=invalid");
-    if (!await submitPublication(owner.id, gameId, versionId, metadata.data)) notFound();
+    if (!metadata.success) redirect(destination + (editing ? "&" : "?") + "error=invalid");
+    if (!await submitPublication(owner.id, gameId, versionId, metadata.data, editing)) notFound();
     redirect(destination);
   }
 
   return (
     <main>
       <Link href={`/my-games?game=${gameId}#version-history`}>返回版本历史</Link>
-      <h1>发布资料</h1>
+      <h1>{editing ? "修改公开资料" : "发布资料"}</h1>
       {state.status && <p role="status">{publicationLabels[state.status]}{state.reason && <> · {state.reason}</>}</p>}
       {error && <p role="alert">请检查必填字段和标签长度。</p>}
       <form action={submit}>

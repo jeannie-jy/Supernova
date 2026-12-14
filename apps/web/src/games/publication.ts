@@ -43,12 +43,14 @@ function coverOptions(index: unknown) {
 
 export async function submitPublication(
   userId: string, gameId: string, versionId: string, metadata: z.infer<typeof publicationMetadata>,
+  editingPublished = false,
 ) {
   const boss = await getBoss();
   return db.transaction(async (tx) => {
-    const [game] = await tx.select({ revision: games.publicationRevision, visibility: games.visibility })
+    const [game] = await tx.select({ revision: games.publicationRevision, visibility: games.visibility, currentVersion: games.currentPublishedVersionId })
       .from(games).where(and(eq(games.id, gameId), eq(games.ownerId, userId))).for("update");
     if (!game || game.visibility === "restricted") return false;
+    if (editingPublished && (game.visibility !== "published" || game.currentVersion !== versionId)) return false;
     const [version] = await tx.select({ resources: gameVersions.resourceIndex }).from(gameVersions)
       .where(and(eq(gameVersions.id, versionId), eq(gameVersions.gameId, gameId)));
     if (!version || (metadata.coverAssetId && !coverOptions(version.resources).includes(metadata.coverAssetId))) return false;
@@ -64,6 +66,21 @@ export async function submitPublication(
       id: request.id, retryLimit: 3, retryDelay: 15, retryBackoff: true, db: fromDrizzle(tx, sql),
     });
     if (!job) throw new Error("Publication queue did not accept the request.");
+    return true;
+  });
+}
+
+export async function withdrawPublication(userId: string, gameId: string) {
+  return db.transaction(async (tx) => {
+    const [changed] = await tx.update(games).set({
+      visibility: "withdrawn",
+      publicationRevision: sql`${games.publicationRevision} + 1`,
+    }).where(and(eq(games.id, gameId), eq(games.ownerId, userId), eq(games.visibility, "published")))
+      .returning({ id: games.id });
+    if (!changed) return false;
+    await tx.update(publicationRequests).set({ status: "superseded", reviewedAt: new Date() }).where(and(
+      eq(publicationRequests.gameId, gameId), inArray(publicationRequests.status, ["pending", "checking", "needs_review"]),
+    ));
     return true;
   });
 }

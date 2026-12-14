@@ -240,3 +240,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 发布 Worker 校验 manifest 与各资源的摘要，审核公开文字和图片。提交决定时锁定作品和申请并核对发布修订号。[发布审核](../apps/worker/src/publication-consumer.ts)
 - 已批准的封面使用当前公开版本的资源索引签发访问地址。[资源授权](../apps/web/src/games/artifact-access.ts)
+
+## 第 45 步公开资料与下架
+
+- 修改入口只能提交当前公开版本的资料。下架事务更新可见性和发布修订号，并将尚未生效的审核申请标记为已被替代。[发布与下架服务](../apps/web/src/games/publication.ts)

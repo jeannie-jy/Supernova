@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { generationErrors, generationStages, generationStatusLabels } from "@supernova/shared";
 import { z } from "zod";
 import { requireUser } from "../../src/auth/session";
 import { generationHistory, historyStatus } from "../../src/generation/history";
 import { generationTaskCost } from "../../src/generation/cost";
 import { listOwnedGames, ownedVersions, publicationLabels, visibilityLabels } from "../../src/games/owned-games";
+import { withdrawPublication } from "../../src/games/publication";
 import { logout } from "../login/actions";
 
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
@@ -35,6 +37,13 @@ export default async function MyGamesPage({ searchParams }: {
     gameId ? ownedVersions(user.id, gameId) : [],
   ]);
   const selected = works.find((work) => work.id === gameId);
+  async function withdraw() {
+    "use server";
+    if (!gameId) return;
+    const owner = await requireUser("/my-games");
+    await withdrawPublication(owner.id, gameId);
+    redirect(`/my-games?game=${gameId}#version-history`);
+  }
   const { detail } = history;
   const cost = detail ? await generationTaskCost(user.id, detail.id) : [];
   const titles = new Map(history.works.map((work) => [work.id, work.title]));
@@ -61,6 +70,18 @@ export default async function MyGamesPage({ searchParams }: {
       {selected && (
         <section aria-labelledby="version-history">
           <h2 id="version-history">版本历史 · {selected.title}</h2>
+          {selected.visibility === "published" && selected.currentVersion && (
+            <>
+              <p><Link href={`/games/${selected.id}`}>打开公开页面</Link>{" · "}
+                <Link href={`/my-games/${selected.id}/publish/${selected.currentVersion}?mode=edit`}>修改公开资料</Link>
+              </p>
+              <details>
+                <summary>主动下架</summary>
+                <p>确认后将停止公开展示和游玩。你仍可在这里预览版本。</p>
+                <form action={withdraw}><button type="submit">确认下架</button></form>
+              </details>
+            </>
+          )}
           {versions.length === 0 ? <p>暂无可预览版本。</p> : (
             <ol aria-label="作品版本">
               {versions.map((version) => (
