@@ -19,14 +19,24 @@ export async function versionInput(userId: string, gameId: string, versionId: st
   const original = versionInputSchema.safeParse(row.original).data;
   const draft = versionInputSchema.safeParse(row.draft).data ?? original;
   if (!original || !draft) return undefined;
-  const refs = draft.attachments.map(({ id }) => id);
+  return { original, draft: await nameAttachments(userId, draft) };
+}
+
+async function nameAttachments(userId: string, input: z.infer<typeof versionInputSchema>) {
+  const refs = input.attachments.map(({ id }) => id);
   const records = refs.length ? await db.select({ id: uploads.id, name: uploads.filename })
     .from(uploads).where(and(eq(uploads.userId, userId), eq(uploads.status, "ready"), inArray(uploads.id, refs))) : [];
   const names = new Map(records.map(({ id, name }) => [id, name]));
-  return {
-    original,
-    draft: { idea: draft.idea, attachments: draft.attachments.map((ref) => ({ ...ref, name: names.get(ref.id) })) },
-  };
+  return { idea: input.idea, attachments: input.attachments.map((ref) => ({ ...ref, name: names.get(ref.id) })) };
+}
+
+export async function taskInput(userId: string, taskId: string) {
+  const [row] = await db.select({ game: generationTasks.gameId, input: generationTasks.inputSnapshot })
+    .from(generationTasks).innerJoin(games, eq(games.id, generationTasks.gameId))
+    .where(and(eq(generationTasks.id, taskId), eq(generationTasks.submittedBy, userId),
+      eq(games.ownerId, userId), ne(games.visibility, "restricted")));
+  const input = row && versionInputSchema.safeParse(row.input).data;
+  return input ? { game: row.game, version: undefined, draft: await nameAttachments(userId, input) } : undefined;
 }
 
 export async function saveVersionDraft(userId: string, gameId: string, versionId: string, input: z.infer<typeof versionInputSchema>) {

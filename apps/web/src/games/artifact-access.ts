@@ -153,9 +153,10 @@ function coverImages(resources: unknown) {
     ["image/png", "image/jpeg", "image/webp"].includes(item.mediaType));
 }
 
-export async function privateCoverPreviews(userId: string, gameId: string, versionId: string) {
+export async function privateCoverPreviews(userId: string, gameId: string, versionId: string, firstOnly = false) {
   const version = await authorizedVersion(gameId, versionId, userId);
   const images = coverImages(version?.resources);
+  if (firstOnly) images.splice(1);
   if (!images.length) return [];
   const urls = await signObjects(images.map(({ path }) => `games/${gameId}/versions/${versionId}/${path}`));
   return images.map(({ id }, index) => ({ id, url: urls[index] }));

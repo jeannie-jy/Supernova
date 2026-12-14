@@ -24,6 +24,7 @@
 .cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--soft); }
 .cardMedia { position: relative; }
 .cardMedia a:focus-visible { display: block; outline-offset: -4px; }
+.bento > .card:first-child .coverTag { background: var(--primary); }
 .coverTag { position: absolute; inset: 12px auto auto 12px; max-width: calc(100% - 116px); pointer-events: none; }
 .cardSocial { position: absolute; inset: 8px 8px auto auto; display: flex; gap: 4px; }
 .iconButton { width: 44px; height: 44px; padding: 0; font-size: 23px; }

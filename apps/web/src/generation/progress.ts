@@ -2,7 +2,7 @@ import { generationErrors, generationEventLabels, generationStages } from "@supe
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
-import { agentEvents, games, gameVersions, generationAttempts, generationTasks, inputReviews } from "../db/schema";
+import { agentEvents, games, gameVersions, generationAttempts, generationStageResults, generationTasks, inputReviews } from "../db/schema";
 
 export const progressCursor = z.object({
   attempt: z.uuid(),
@@ -22,12 +22,14 @@ export async function generationProgress(userId: string, taskId: string, cursor?
     const [attempt] = await tx.select({
       id: generationAttempts.id, number: generationAttempts.attemptNo, status: generationAttempts.status,
       stage: generationAttempts.stage, failureCode: generationAttempts.failureCode, versionId: gameVersions.id,
-      gameId: generationTasks.gameId,
+      gameId: generationTasks.gameId, versionNumber: gameVersions.versionNo,
+      publicMetadata: games.publishedMetadata, plan: generationStageResults.result,
       inputReview: inputReviews.decision,
     }).from(generationTasks)
       .innerJoin(games, eq(games.id, generationTasks.gameId))
       .innerJoin(generationAttempts, eq(generationAttempts.taskId, generationTasks.id))
       .leftJoin(gameVersions, eq(gameVersions.attemptId, generationAttempts.id))
+      .leftJoin(generationStageResults, and(eq(generationStageResults.attemptId, generationAttempts.id), eq(generationStageResults.stage, "plan_game")))
       .leftJoin(inputReviews, eq(inputReviews.attemptId, generationAttempts.id))
       .where(and(eq(generationTasks.id, taskId), eq(generationTasks.submittedBy, userId), eq(games.ownerId, userId)))
       .orderBy(desc(generationAttempts.attemptNo)).limit(1);
@@ -46,9 +48,12 @@ export async function generationProgress(userId: string, taskId: string, cursor?
       ...event,
       failureCode: safeFailureCode(event.failureCode),
     }));
+    const { publicMetadata, plan, ...details } = attempt;
+    const title = z.object({ title: z.string().trim().min(1) });
     return {
       attempt: {
-        ...attempt,
+        ...details,
+        title: z.object({ plan: title }).safeParse(plan).data?.plan.title ?? title.safeParse(publicMetadata).data?.title ?? null,
         stage: attempt.stage && Object.hasOwn(generationStages, attempt.stage) ? attempt.stage : null,
         failureCode: safeFailureCode(attempt.failureCode),
       },

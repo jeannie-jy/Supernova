@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { VersionCover } from "../../src/ui/version-cover";
 import styles from "./composer.module.css";
 import { useEffect, useState } from "react";
 import { generationErrors, generationEventLabels, generationStages, generationStatusLabels } from "@supernova/shared";
@@ -10,6 +11,7 @@ type PollResult = {
     id: string; number: number; status: keyof typeof generationStatusLabels; stage: keyof typeof generationStages | null;
     failureCode: keyof typeof generationErrors | null; gameId: string; versionId: string | null;
     inputReview: "allowed" | "rejected" | "needs_review" | null;
+    title: string | null; versionNumber: number | null;
   };
   events: {
     seq: number; stage: keyof typeof generationStages; kind: keyof typeof generationEventLabels;
@@ -89,12 +91,17 @@ export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () =>
           {attempt.status === "failed" && <button type="button" onClick={onEdit}>编辑创意</button>}
           </div>
           {retryError && <p className="notice notice-error" role="alert">{retryError}</p>}
-          {attempt.versionId && <div className={styles.resultActions}>
+          {attempt.versionId && <div className="stack">
+            <VersionCover className={styles.resultCover} src={`/api/games/${attempt.gameId}/versions/${attempt.versionId}/cover`} />
+            <div><h3>{attempt.title ?? "游戏已生成"}</h3><p className="meta">版本 {attempt.versionNumber} · 试玩验证通过</p></div>
+            <div className={styles.resultActions}>
             <Link className="btn btn-primary" href={`/preview/${attempt.gameId}/${attempt.versionId}`}>试玩预览</Link>
             <Link className="btn" href={`/my-games/${attempt.gameId}/publish/${attempt.versionId}`}>发布</Link>
             <Link className="btn" href={`/create?game=${attempt.gameId}&version=${attempt.versionId}`}>再次编辑或重新生成</Link>
+            </div>
           </div>}
           {progress.events.length > 0 && (
+            <details open={attempt.status !== "succeeded"}><summary>执行日志</summary>
             <ol className={styles.timeline} aria-label="执行日志">
               {progress.events.map(({ seq, stage, kind, failureCode, createdAt }) => (
                 <li key={seq}>
@@ -104,7 +111,7 @@ export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () =>
                   </div>
                 </li>
               ))}
-            </ol>
+            </ol></details>
           )}
           <Link className="meta" href={`/my-games?task=${taskId}`}>查看任务详情 →</Link>
         </>

@@ -299,3 +299,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## Bento Web 界面 · 治理
 
 - 管理员独立登录沿用原会话。治理页以指标卡片、队列切换及举报双栏组织既有操作，保留其他审核、成本及事件追踪入口。[治理](../apps/web/app/admin/page.tsx)
+
+## Bento Web 界面 · 作品封面与任务恢复
+
+- 作品卡片和生成结果展示登记封面及版本信息。私有封面接口校验当前用户及版本归属，缺少素材时使用本地示意图。直接打开任务可恢复已保存的创意与附件，提交后继续显示当前输入。[封面接口](../apps/web/app/api/games/%5BgameId%5D/versions/%5BversionId%5D/cover/route.ts) · [任务快照](../apps/web/src/generation/version-input.ts)
+- 使用独立 PostgreSQL 和 MinIO 验证 15 条页面路由、移动端 Play 提示、生成失败重试和发布流程。Play 测试覆盖实际清单、游戏包和素材请求，以及阻断游戏包后的恢复。发布测试使用确定性的审核结果，验证 Worker 检查对象内容并切换公开版本。

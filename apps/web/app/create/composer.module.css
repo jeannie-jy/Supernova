@@ -9,3 +9,6 @@
 .timeline li::before { content: ""; position: absolute; inset: 5px auto auto -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--secondary); }
 .resultActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .resultActions > :last-child { grid-column: 1 / -1; }
+
+.resultCover { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); background: var(--soft); }
+.timeline { margin-top: 12px; }

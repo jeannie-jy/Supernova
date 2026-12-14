@@ -51,16 +51,19 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
   const [submitting, setSubmitting] = useState(false);
   const [submissionMessage, setSubmissionMessage] = useState("");
   const [taskId, setTaskId] = useState(initialTaskId);
+  const [currentGame, setCurrentGame] = useState(editing?.game);
+  const [lastSubmitted, setLastSubmitted] = useState<string>();
 
+  const input = { idea, attachments: attachments.map((item) => ({
+    id: item.attachmentId ?? item.registration?.id, purpose: item.purpose,
+  })) };
+  const inputKey = JSON.stringify(input);
   const hasInput = Boolean(idea.trim()) && attachments.every((item) => item.status === "ready");
   const versionEndpoint = editing?.version && `/api/games/${editing.game}/versions/${editing.version}/generation`;
 
   async function submit(action: "generate" | "save" | "regenerate") {
-    if (submitting || (action !== "regenerate" && !hasInput)) return;
-    const input = { idea, attachments: attachments.map((item) => ({
-      id: item.attachmentId ?? item.registration?.id, purpose: item.purpose,
-    })) };
-    const serialized = action === "regenerate" ? action : JSON.stringify(input);
+    if (submitting || (action !== "regenerate" && !hasInput) || (action === "generate" && lastSubmitted === inputKey)) return;
+    const serialized = action === "regenerate" ? action : inputKey;
     if (submission.current?.input !== serialized) {
       submission.current = { input: serialized, key: crypto.randomUUID() };
     }
@@ -68,7 +71,7 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
     setSubmissionMessage("");
     try {
       const endpoint = action === "generate" ?
-        (editing ? `/api/games/${editing.game}/generation-tasks` : "/api/generation-tasks") : versionEndpoint!;
+        (currentGame ? `/api/games/${currentGame}/generation-tasks` : "/api/generation-tasks") : versionEndpoint!;
       const payload = action === "save" ? { action, draft: input } :
         action === "regenerate" ? { action, idempotencyKey: submission.current.key } :
           { ...input, idempotencyKey: submission.current.key };
@@ -91,10 +94,8 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
         return;
       }
       submission.current = undefined;
-      if (!editing) {
-        setAttachments([]);
-        setIdea("");
-      }
+      setCurrentGame(result.gameId);
+      if (action === "generate") setLastSubmitted(inputKey);
       setTaskId(result.taskId);
       setSubmissionMessage("任务已加入生成队列。");
     } catch {
@@ -189,6 +190,7 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
         <textarea id="game-idea" value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
           rows={5} placeholder="描述玩法、角色、风格或获胜条件" />
       </label>
+      <p className="meta">{idea.length} / 4000 字</p>
       <h3>附件</h3>
       {selectionError && <p className="notice notice-error" role="alert">{selectionError}</p>}
       {attachments.length > 0 && (
@@ -213,8 +215,8 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
       <p className="meta" id="attachment-limits">最多 {maxAttachments} 个附件。TXT、MD、PDF、PNG、JPEG、WebP 最大 10 MiB，MP4 最大 30 MiB。</p>
       <p className="meta">每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
       <div className={`actions ${styles.composerActions}`}>
-      <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput}>
-        {submitting ? "提交中…" : editing ? "用编辑内容生成" : "生成游戏"}
+      <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput || lastSubmitted === inputKey}>
+        {submitting ? "提交中…" : lastSubmitted === inputKey ? "已提交" : currentGame ? "用编辑内容生成" : "生成游戏"}
       </button>
       {versionEndpoint && <>
         <button type="button" disabled={submitting || !hasInput} onClick={() => void submit("save")}>保存草稿</button>

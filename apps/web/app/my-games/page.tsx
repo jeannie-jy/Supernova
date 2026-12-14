@@ -9,6 +9,7 @@ import { listOwnedGames, ownedVersions, publicationLabels, visibilityLabels } fr
 import { withdrawPublication } from "../../src/games/publication";
 import { SiteHeader } from "../../src/ui/site-header";
 import styles from "./library.module.css";
+import { VersionCover } from "../../src/ui/version-cover";
 
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 const costCategories: Record<string, string> = {
@@ -33,7 +34,10 @@ export default async function MyGamesPage({ searchParams }: {
     if (selected) query.set("task", selected);
     return query.size ? "/my-games?" + query.toString() : "/my-games";
   };
-  const user = await requireUser(showTasks ? url(page, taskId) : `/my-games?${new URLSearchParams(Object.fromEntries(Object.entries({ collection, game: gameId }).filter((entry): entry is [string, string] => Boolean(entry[1]))))}`);
+  const worksFilter = new URLSearchParams();
+  if (params.collection === "published") worksFilter.set("collection", "published");
+  if (gameId) worksFilter.set("game", gameId);
+  const user = await requireUser(showTasks ? url(page, taskId) : worksFilter.size ? `/my-games?${worksFilter}` : "/my-games");
   const [history, works, versions] = await Promise.all([
     generationHistory(user.id, { gameId, status, taskId, page }),
     listOwnedGames(user.id),
@@ -50,7 +54,7 @@ export default async function MyGamesPage({ searchParams }: {
   }
   const { detail } = history;
   const cost = detail ? await generationTaskCost(user.id, detail.id) : [];
-  const titles = new Map(history.works.map((work) => [work.id, work.title]));
+  const titles = new Map(works.map((work) => [work.id, work.title]));
 
   return (
     <>
@@ -68,8 +72,8 @@ export default async function MyGamesPage({ searchParams }: {
           <section className="panel stack">
             <h2>作品列表</h2>
             <nav className="actions" aria-label="作品分类">
-              <Link className={`btn ${activeCollection === "draft" ? "btn-soft" : ""}`} href="/my-games?collection=draft">草稿</Link>
-              <Link className={`btn ${activeCollection === "published" ? "btn-soft" : ""}`} href="/my-games?collection=published">已发布</Link>
+              <Link className={`btn ${activeCollection === "draft" ? "btn-soft" : ""}`} aria-current={activeCollection === "draft" ? "page" : undefined} href="/my-games?collection=draft">草稿</Link>
+              <Link className={`btn ${activeCollection === "published" ? "btn-soft" : ""}`} aria-current={activeCollection === "published" ? "page" : undefined} href="/my-games?collection=published">已发布</Link>
             </nav>
       {(activeCollection === "published" ? ["published"] as const : ["draft", "withdrawn", "restricted"] as const).map((visibility) => {
         const group = works.filter((work) => work.visibility === visibility);
@@ -79,7 +83,30 @@ export default async function MyGamesPage({ searchParams }: {
             <h3>{visibilityLabels[visibility]}</h3>
             {group.length === 0 ? <p>暂无作品。</p> : (
               <ul className={styles.list}>{group.map((work) => (
-                <li key={work.id}><Link className={styles.work} aria-current={selected?.id === work.id ? "true" : undefined} href={`/my-games?game=${work.id}#version-history`}><strong>{work.title}</strong><span className="badge">{visibilityLabels[work.visibility]}</span></Link></li>
+                <li className={styles.project} data-selected={selected?.id === work.id || undefined} key={work.id}>
+                  <VersionCover className={styles.projectCover} src={work.coverUrl ?? (work.latestVersion
+                    ? `/api/games/${work.id}/versions/${work.latestVersion}/cover` : undefined)} />
+                  <div className={styles.projectBody}>
+                    <div className={styles.projectHeading}>
+                      <Link aria-current={selected?.id === work.id ? "true" : undefined}
+                        href={`/my-games?game=${work.id}#version-history`}><strong>{work.title}</strong></Link>
+                      <span className={`badge ${work.latestTask?.status === "failed" ? "badge-danger" : work.latestVersion ? "badge-success" : ""}`}>
+                        {work.visibility !== "draft" ? visibilityLabels[work.visibility] :
+                          work.latestTask && work.latestTask.status !== "succeeded" ? generationStatusLabels[work.latestTask.status] :
+                            work.latestVersion ? "可试玩草稿" : "草稿"}
+                      </span>
+                    </div>
+                    {work.updatedAt && <time className="meta" dateTime={work.updatedAt.toISOString()}>{dateTime.format(work.updatedAt)} 更新</time>}
+                    <div className="actions">
+                      {work.latestVersion && <Link className="btn btn-primary" href={`/preview/${work.id}/${work.latestVersion}`}>预览</Link>}
+                      {work.latestTask && work.latestTask.status !== "succeeded" &&
+                        <Link className="btn" href={`/create?task=${work.latestTask.id}`}>{work.latestTask.status === "failed" ? "查看原因" : "查看进度"}</Link>}
+                      {work.latestVersion && work.visibility !== "restricted" && (
+                        <Link className="btn" href={`/my-games/${work.id}/publish/${work.latestVersion}`}>发布资料</Link>
+                      )}
+                    </div>
+                  </div>
+                </li>
               ))}</ul>
             )}
           </section>
