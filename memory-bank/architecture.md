@@ -223,3 +223,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 请求发送前以唯一调用 ID 写入待核对记录，收到响应后保存供应商请求 ID、可用用量和估算金额。配置项 `GENERATION_PRICING_JSON` 提供版本号及按模型配置的每单位纳美元单价。缺量或缺价时保留待核对状态。[计量入口](../apps/worker/src/model-budget.ts) · [迁移](../apps/web/drizzle/0015_agent-usage.sql)
 - 私有任务详情按任务归属读取用量汇总。治理查询按时间、模型和任务聚合，管理页面在后续治理步骤接入。[汇总查询](../apps/web/src/generation/cost.ts)
+
+## 第 41 步作品列表与版本历史
+
+- 所有者可按公开状态浏览作品，在版本历史查看公开指针、审核状态和来源任务。预览页面与资源接口分别校验版本所有权。[作品查询](../apps/web/src/games/owned-games.ts) · [我的作品](../apps/web/app/my-games/page.tsx) · [预览页面](../apps/web/app/preview/%5BgameId%5D/%5BversionId%5D/page.tsx)
