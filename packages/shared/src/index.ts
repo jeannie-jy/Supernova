@@ -6,3 +6,11 @@ export const serviceIdentitySchema = z.strictObject({
 });
 
 export type ServiceIdentity = z.infer<typeof serviceIdentitySchema>;
+
+export {
+  gameArtifactContractSchema,
+  gameRulesSchema,
+  manifestSchema,
+  type GameManifest,
+  type GameRules,
+} from "./game-contract.js";

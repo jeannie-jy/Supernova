@@ -97,3 +97,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 生成任务保存作品、提交者、输入快照及幂等键。执行尝试保存序号、状态、阶段、租约和失败信息。同一任务最多保留一个活跃尝试。[表定义](../apps/web/src/db/schema.ts)
 - 迁移为既有版本补录可追溯的任务及尝试，再添加必填和唯一的版本来源约束。固定规则样本使用独立的种子记录，供后续产物登记验证。[迁移](../apps/web/drizzle/0006_generation-tasks.sql) · [样本种子](../apps/web/scripts/seed-fixed-game.sql)
+
+## 第 13 步游戏规则和 manifest 契约
+
+- 共享包定义两类版本化规则及 manifest。分别校验协议版本、资源路径和摘要，再联合校验玩家、背景、道具、障碍或终点引用的必需图像。[共享规则](../packages/shared/src/game-contract.ts) · [契约测试](../packages/shared/tests/game-contract.test.ts)
