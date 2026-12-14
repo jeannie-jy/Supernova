@@ -14,6 +14,7 @@ const metadataSchema = z.object({
   description: z.string().catch(""),
   instructions: z.string().catch(""),
   tags: z.array(z.string()).catch([]),
+  allowRemix: z.boolean().catch(false),
   coverUrl: z.string().refine((value) =>
     /^https?:\/\//i.test(value) || /^\/(?![/\\])/.test(value),
   ).optional().catch(undefined),
@@ -23,9 +24,12 @@ const selection = {
   author: users.displayName,
   publishedAt: games.publishedAt,
   metadata: games.publishedMetadata,
+  currentVersion: games.currentPublishedVersionId,
+  remixSeed: games.remixSeed,
 };
 
 function withMetadata(row: {
+  currentVersion: string | null; remixSeed: unknown;
   id: string; author: string; publishedAt: Date | null; metadata: unknown;
   likes: number; liked: boolean; favorited: boolean; plays: number;
 }) {

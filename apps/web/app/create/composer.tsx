@@ -36,7 +36,7 @@ function fileIdentity(file: File) {
 
 export function CreateComposer({ limits, initialTaskId, editing }: {
   limits: { daily: number; concurrent: number }; initialTaskId?: string;
-  editing?: { game: string; version: string; draft: {
+  editing?: { game: string; version?: string; draft: {
     idea: string; attachments: { id: string; name?: string; purpose: string }[];
   } };
 }) {
@@ -53,7 +53,7 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
   const [taskId, setTaskId] = useState(initialTaskId);
 
   const hasInput = Boolean(idea.trim()) && attachments.every((item) => item.status === "ready");
-  const versionEndpoint = editing && `/api/games/${editing.game}/versions/${editing.version}/generation`;
+  const versionEndpoint = editing?.version && `/api/games/${editing.game}/versions/${editing.version}/generation`;
 
   async function submit(action: "generate" | "save" | "regenerate") {
     if (submitting || (action !== "regenerate" && !hasInput)) return;
@@ -213,7 +213,7 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
       <button type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput}>
         {submitting ? "提交中…" : editing ? "用编辑内容生成" : "生成游戏"}
       </button>
-      {editing && <>
+      {versionEndpoint && <>
         <button type="button" disabled={submitting || !hasInput} onClick={() => void submit("save")}>保存草稿</button>
         <button type="button" disabled={submitting} onClick={() => void submit("regenerate")}>按原输入重新生成</button>
       </>}

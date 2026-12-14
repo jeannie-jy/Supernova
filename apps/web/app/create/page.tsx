@@ -4,6 +4,7 @@ import { latestGenerationTask } from "../../src/generation/progress";
 import { CreateComposer } from "./composer";
 import { generationLimits } from "../../src/generation/submit";
 import { versionInput } from "../../src/generation/version-input";
+import { remixDraft } from "../../src/games/remix";
 import { logout } from "../login/actions";
 import { resendVerification } from "../verify-email/actions";
 
@@ -17,7 +18,10 @@ export default async function CreatePage({
   const canGenerate = Boolean(user.emailVerifiedAt || user.hasOAuthIdentity);
   const ids = z.object({ game: z.uuid(), version: z.uuid() }).safeParse({ game, version });
   const source = canGenerate && ids.success ? await versionInput(user.id, ids.data.game, ids.data.version) : undefined;
-  const editing = source && ids.success ? { ...ids.data, draft: source.draft } : undefined;
+  const gameId = z.uuid().safeParse(game).data;
+  const remix = canGenerate && gameId && !version ? await remixDraft(user.id, gameId) : undefined;
+  const editing = source && ids.success ? { ...ids.data, draft: source.draft } :
+    remix && gameId ? { game: gameId, version: undefined, draft: remix.draft } : undefined;
   const taskId = canGenerate ? z.uuid().safeParse(task).data ?? (editing ? undefined : await latestGenerationTask(user.id)) : undefined;
   const verificationMessage = verification === "sent" ? "验证邮件已发送。" :
     verification === "limited" ? "请等待一分钟后再重试。" :
@@ -39,7 +43,8 @@ export default async function CreatePage({
         </>
       )}
       {canGenerate && (game || version) && !editing && <p>此版本没有可编辑的创意快照。</p>}
-      {canGenerate && <CreateComposer key={editing?.version ?? "new"} limits={generationLimits()} initialTaskId={taskId} editing={editing} />}
+      {remix && <p>原作《{remix.attribution.title}》 · 作者 {remix.attribution.author}</p>}
+      {canGenerate && <CreateComposer key={editing?.version ?? editing?.game ?? "new"} limits={generationLimits()} initialTaskId={taskId} editing={editing} />}
       <form action={logout}><button type="submit">退出登录</button></form>
     </main>
   );

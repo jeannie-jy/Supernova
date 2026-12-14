@@ -74,6 +74,7 @@ export const games = pgTable("games", {
   visibility: gameVisibility("visibility").notNull().default("draft"),
   currentPublishedVersionId: uuid("current_published_version_id"),
   sourceVersionId: uuid("source_version_id"),
+  remixSeed: jsonb("remix_seed"),
   publicationRevision: integer("publication_revision").notNull().default(0),
   publishedMetadata: jsonb("published_metadata"),
   publishedAt: timestamp("published_at", { withTimezone: true }),

@@ -70,6 +70,9 @@ export default async function MyGamesPage({ searchParams }: {
       {selected && (
         <section aria-labelledby="version-history">
           <h2 id="version-history">版本历史 · {selected.title}</h2>
+          {selected.visibility === "draft" && selected.sourceVersionId && (
+            <Link href={`/create?game=${selected.id}`}>继续创作 Remix</Link>
+          )}
           {selected.visibility === "published" && selected.currentVersion && (
             <>
               <p><Link href={`/games/${selected.id}`}>打开公开页面</Link>{" · "}

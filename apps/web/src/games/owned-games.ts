@@ -20,7 +20,7 @@ function gameTitle(metadata: unknown, id: string) {
 export async function listOwnedGames(userId: string) {
   const rows = await db.select({
     id: games.id, visibility: games.visibility, metadata: games.publishedMetadata,
-    currentVersion: games.currentPublishedVersionId,
+    currentVersion: games.currentPublishedVersionId, sourceVersionId: games.sourceVersionId,
   }).from(games).where(eq(games.ownerId, userId))
     .orderBy(sql`(${games.visibility} = 'published') desc`, desc(games.publishedAt), desc(games.id));
   return rows.map(({ metadata, ...game }) => ({ ...game, title: gameTitle(metadata, game.id) }));
