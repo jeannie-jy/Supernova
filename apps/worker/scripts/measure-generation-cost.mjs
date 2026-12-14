@@ -26,14 +26,30 @@ try {
   `, [taskIds]);
   if (result.rowCount !== taskIds.length) throw new Error("One or more task IDs do not exist.");
   const cost = await pool.query(`
-    select a.task_id, u.category, u.model, u.pricing_version, u.currency,
+    with sample as (
+      select a.task_id, u.category, u.model, u.pricing_version, u.currency,
+        u.estimated_nanodollars, case
+          when u.currency = 'CNY' and u.category = 'moderation'
+            and u.estimated_nanodollars is null and u.usage->'requests' = '1'::jsonb then case u.model
+              when 'green/comment_detection_pro' then 750000
+              when 'green/baselineCheck' then 1500000
+            end
+        end as green_reference
+      from generation_attempts a join agent_usage u on u.attempt_id=a.id
+      where a.task_id=any($1::uuid[])
+    ), priced as (
+      select task_id, category, model, currency,
+        case when green_reference is not null then 'green-standard-2026-12-15' else pricing_version end as pricing_version,
+        coalesce(estimated_nanodollars, green_reference) as amount
+      from sample
+    )
+    select task_id, category, model, pricing_version, currency,
            count(*)::int as calls,
-           count(*) filter (where u.estimated_nanodollars is null)::int as unknown_calls,
-           coalesce(sum(u.estimated_nanodollars), 0)::text as nano
-    from generation_attempts a join agent_usage u on u.attempt_id=a.id
-    where a.task_id=any($1::uuid[])
-    group by a.task_id,u.category,u.model,u.pricing_version,u.currency
-    order by a.task_id,u.category,u.model,u.pricing_version,u.currency
+           count(*) filter (where amount is null)::int as unknown_calls,
+           coalesce(sum(amount), 0)::text as nano
+    from priced
+    group by task_id,category,model,pricing_version,currency
+    order by task_id,category,model,pricing_version,currency
   `, [taskIds]);
   const succeeded = result.rows.filter(({ status }) => status === "succeeded").length;
   const unknownCalls = cost.rows.reduce((sum, { unknown_calls }) => sum + unknown_calls, 0);

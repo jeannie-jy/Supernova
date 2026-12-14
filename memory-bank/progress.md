@@ -320,6 +320,7 @@ npm.cmd exec --package=pnpm@11.25.0 -- pnpm test:e2e
 
 ## 第 52 步 · 测算准备
 
+- 按现有供应商补测三类成功生成，并使用原任务 ID 验证重试后成功和重试后仍失败。五个样本终态已核对，公开费率测算覆盖文字、视觉、生图、转写和内容安全。试用规模和预算等待确认。[测算依据](./cost-measurement.md)
 - 阿里云内容安全已接管输入、生成素材和发布审核。Worker 在官方 `OPENAI_API_KEY` 为空时通过工作区构建、10 项单元测试，以及纯文字和带语音 MP4 的生成、私有预览和自动发布验收。多模态样本的审核金额仍待按阿里云账单核对。[样本与费用](./cost-measurement.md)
 
 - 已接入北京地域阿里云百炼。万相 `wan2.6-t2i` 生图，千问 `qwen3-asr-flash` 转写。Worker 构建、Vitest、Compose 配置和模拟百炼响应检查通过。等待配置百炼 Key 后补测真实 API 和完整月预算。[接入与测量](./cost-measurement.md)

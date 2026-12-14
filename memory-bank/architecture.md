@@ -272,6 +272,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Worker 可通过 `OPENAI_RESPONSES_BASE_URL` 和 `OPENAI_RESPONSES_API_KEY` 为素材理解、策划、生成和测试诊断配置独立的 Responses 网关。配置 `DASHSCOPE_API_KEY` 后，Worker 使用百炼的万相生图和千问转写。配置阿里云 RAM AccessKey 后，创意和附件、生成素材及发布审核使用阿里云内容安全。[Worker 配置](../apps/worker/src/generation-pipeline.ts) · [Compose](../compose.yaml)
 - 内容安全使用 `comment_detection_pro` 审核文本，使用 `baselineCheck` 审核图片。图片经服务签发的临时 OSS 凭据上传，返回的风险分级由 Worker 映射到现有审核决定。[内容安全适配器](../apps/worker/src/green-moderation.ts)
+- 成本脚本用公开费率给成功但金额为空的内容安全调用估价，保留账本原值。报告把同一任务的所有尝试纳入费用，并按币种推算月支出。[测算脚本](../apps/worker/scripts/measure-generation-cost.mjs)
 - 百炼适配器提交 WAV 和生图提示，下载 PNG 后交给现有审核与对象存储流程。百炼按张或秒以 CNY 写入同一用量账本，报告按币种汇总。账本金额使用十亿分之一货币单位，历史 USD 记录使用相同的精度。[百炼适配器](../apps/worker/src/dashscope-media.ts) · [测算脚本](../apps/worker/scripts/measure-generation-cost.mjs)
 - 策划 Agent 请求同一层级的结构化字段，并在 Worker 中按玩法还原原有策划结构。策划校验、检查点与后续生成继续使用原有结构。[策划 Agent](../apps/worker/src/game-planning.ts)
 - Web 在提交事务内执行账号每日限额和在途限额。Worker 在发出模型请求前为当前尝试预留一次调用额度，超限时任务以 `quota_exceeded` 结束。三个阈值均可通过 Compose 环境覆盖。[提交限额](../apps/web/src/generation/submit.ts) · [模型限额](../apps/worker/src/model-budget.ts)
