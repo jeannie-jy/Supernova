@@ -2,6 +2,7 @@
 
 import { hash } from "@node-rs/argon2";
 import { z } from "zod";
+import { sendVerification } from "../../src/auth/email-verification";
 import { db } from "../../src/db";
 import { passwordCredentials, users } from "../../src/db/schema";
 
@@ -29,14 +30,20 @@ export async function register(
 
   try {
     const passwordHash = await hash(password);
-    await db.transaction(async (tx) => {
+    const userId = await db.transaction(async (tx) => {
       const [user] = await tx
         .insert(users)
         .values({ email, displayName: email.split("@")[0] })
         .returning({ id: users.id });
       await tx.insert(passwordCredentials).values({ userId: user.id, passwordHash });
+      return user.id;
     });
-    return { status: "success", message: "账号已创建。" };
+    try {
+      await sendVerification(userId);
+      return { status: "success", message: "账号已创建。请查收验证邮件。" };
+    } catch {
+      return { status: "success", message: "账号已创建。邮件发送失败，请登录后重新发送。" };
+    }
   } catch (error) {
     const cause = error instanceof Error && error.cause ? error.cause : error;
     if (

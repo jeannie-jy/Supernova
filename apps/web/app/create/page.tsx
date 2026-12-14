@@ -1,13 +1,31 @@
 import { requireUser } from "../../src/auth/session";
 import { logout } from "../login/actions";
+import { resendVerification } from "../verify-email/actions";
 
-export default async function CreatePage() {
+export default async function CreatePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ verification?: string }>;
+}) {
   const user = await requireUser("/create");
+  const { verification } = await searchParams;
+  const verificationMessage = verification === "sent" ? "验证邮件已发送。" :
+    verification === "limited" ? "请等待一分钟后再重试。" :
+    verification === "unavailable" ? "暂时无法发送，请稍后重试。" : "";
 
   return (
     <main>
       <h1>Create</h1>
       <p>{user.displayName}</p>
+      {user.emailVerifiedAt ? (
+        <p>邮箱已验证。</p>
+      ) : (
+        <>
+          <p>验证邮箱后可以生成游戏。</p>
+          <form action={resendVerification}><button type="submit">重新发送验证邮件</button></form>
+          {verificationMessage && <p role="status">{verificationMessage}</p>}
+        </>
+      )}
       <form action={logout}><button type="submit">退出登录</button></form>
     </main>
   );

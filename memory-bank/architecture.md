@@ -60,3 +60,9 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [会话模块](../apps/web/src/auth/session.ts) 负责签发七天有效期的随机 Cookie、服务端鉴权与撤销。[数据库迁移](../apps/web/drizzle/0001_user-sessions.sql) 保存令牌摘要、用户关系、有效期及撤销时间。
 - [登录操作](../apps/web/app/login/actions.ts) 验证 Argon2id 密码凭据并建立会话。[回跳处理](../apps/web/src/auth/return-path.ts) 将回跳限制在站内。
 - [Create](../apps/web/app/create/page.tsx) 和[我的作品](../apps/web/app/my-games/page.tsx) 共用服务端鉴权。生产环境默认启用 Secure Cookie，[本地 Compose](../compose.yaml) 使用 HTTP 测试配置。
+
+## 第 06 步建立的邮件验证边界
+
+- [事务邮件模块](../apps/web/src/auth/mail.ts) 使用配置的应用来源生成链接，通过 SMTP 发送。Compose 的本地收件服务为 Mailpit。
+- [邮箱验证模块](../apps/web/src/auth/email-verification.ts) 使用用户行锁串行化签发与消费。令牌仅存摘要，有效期 24 小时，每个账号至少间隔一分钟才能重发。[数据库迁移](../apps/web/drizzle/0002_email-verification.sql)
+- 验证链接打开确认页，通过表单提交消费令牌。Create 使用数据库查得的邮箱验证状态决定展示验证入口或已验证状态。[验证页面](../apps/web/app/verify-email/page.tsx) · [Create](../apps/web/app/create/page.tsx)
