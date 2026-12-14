@@ -12,7 +12,7 @@ const pool = new Pool({
   password: process.env.POSTGRES_PASSWORD,
 });
 
-const dollar = (nano) => {
+const formatAmount = (nano) => {
   const value = BigInt(nano);
   return (value / 1_000_000_000n).toString() + "." + (value % 1_000_000_000n).toString().padStart(9, "0");
 };
@@ -35,23 +35,33 @@ try {
     group by a.task_id,u.category,u.model,u.pricing_version,u.currency
     order by a.task_id,u.category,u.model,u.pricing_version,u.currency
   `, [taskIds]);
-  if (cost.rows.some(({ currency }) => currency !== "USD")) throw new Error("This report requires USD ledger rows.");
-  const total = cost.rows.reduce((sum, { nano }) => sum + BigInt(nano), 0n);
   const succeeded = result.rows.filter(({ status }) => status === "succeeded").length;
   const unknownCalls = cost.rows.reduce((sum, { unknown_calls }) => sum + unknown_calls, 0);
   const unfinished = result.rows.filter(({ status }) => status === "pending" || status === "running").length;
-  const forecast = succeeded ? total * BigInt(cohort) * BigInt(runsPerPerson) / BigInt(succeeded) : undefined;
+  const totals = new Map([["USD", 0n]]);
+  for (const { currency, nano } of cost.rows) {
+    totals.set(currency, (totals.get(currency) ?? 0n) + BigInt(nano));
+  }
+  const totalsByCurrency = Object.fromEntries([...totals].map(([currency, total]) => [currency, {
+    known: formatAmount(total),
+    knownPerSuccess: succeeded ? formatAmount(total / BigInt(succeeded)) : null,
+    projectedKnownMonthly: succeeded ? formatAmount(total * BigInt(cohort) * BigInt(runsPerPerson) / BigInt(succeeded)) : null,
+  }]));
   console.log(JSON.stringify({
     tasks: result.rows,
-    ledger: cost.rows.map(({ nano, ...row }) => ({ ...row, known_usd: dollar(nano) })),
-    knownUsd: dollar(total),
+    ledger: cost.rows.map(({ nano, ...row }) => ({
+      ...row, known_amount: formatAmount(nano),
+      ...(row.currency === "USD" ? { known_usd: formatAmount(nano) } : {}),
+    })),
+    totalsByCurrency,
+    knownUsd: totalsByCurrency.USD.known,
     unknownCalls,
     unfinishedTasks: unfinished,
     successfulTasks: succeeded,
     cohort,
     monthlySuccessesPerPerson: runsPerPerson,
-    knownUsdPerSuccess: succeeded ? dollar(total / BigInt(succeeded)) : null,
-    projectedKnownMonthlyUsd: forecast === undefined ? null : dollar(forecast),
+    knownUsdPerSuccess: totalsByCurrency.USD.knownPerSuccess,
+    projectedKnownMonthlyUsd: totalsByCurrency.USD.projectedKnownMonthly,
   }, null, 2));
 } finally {
   await pool.end();

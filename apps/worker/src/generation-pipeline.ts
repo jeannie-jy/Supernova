@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import type { Pool } from "pg";
 import { PgBoss } from "pg-boss";
 import { attachmentLoader, assetUnderstandingStage } from "./asset-understanding.js";
+import { dashscopeMedia } from "./dashscope-media.js";
 import { finalizeGameStage } from "./finalize-game.js";
 import { gameGenerationStage } from "./game-generation.js";
 import { gameImagesStage } from "./game-images.js";
@@ -21,8 +22,9 @@ export async function startGenerationPipeline(pool: Pool) {
   if (Boolean(responsesBaseURL) !== Boolean(responsesApiKey)) {
     throw new Error("The Responses provider requires both a base URL and an API key.");
   }
-  if (responsesBaseURL && !OPENAI_API_KEY) {
-    throw new Error("Generation requires OPENAI_API_KEY for moderation, transcription, and image generation.");
+  const dashscopeKey = process.env.DASHSCOPE_API_KEY;
+  if ((responsesBaseURL || dashscopeKey) && !OPENAI_API_KEY) {
+    throw new Error("Generation requires OPENAI_API_KEY for moderation.");
   }
   if (!OPENAI_API_KEY) return;
   if (!S3_ENDPOINT || !S3_BUCKET || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY || !GAME_CHECK_URL) {
@@ -39,13 +41,14 @@ export async function startGenerationPipeline(pool: Pool) {
     credentials: { accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY },
   });
   const store = createArtifactStore(storage, S3_BUCKET);
-  const load = attachmentLoader(pool, openai, storage, S3_BUCKET);
+  const media = dashscopeKey ? dashscopeMedia(pool, dashscopeKey, process.env.DASHSCOPE_WORKSPACE_ID) : undefined;
+  const load = attachmentLoader(pool, openai, storage, S3_BUCKET, media?.transcribe);
   const handlers = {
     review_input: inputReviewStage(pool, openai, load),
     understand_assets: assetUnderstandingStage(pool, responses, load),
     plan_game: gamePlanningStage(pool, responses),
     generate_game: gameGenerationStage(pool, responses),
-    generate_images: gameImagesStage(pool, openai, store),
+    generate_images: gameImagesStage(pool, openai, store, media?.image),
     test_game: gameTestStage(pool, store, responses, GAME_CHECK_URL),
     register_version: finalizeGameStage(pool, store),
   };

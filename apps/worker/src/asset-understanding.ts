@@ -56,15 +56,18 @@ export function createAssetUnderstanding(pool: Pool, interpret: Interpret, load:
   };
 }
 
-export function attachmentLoader(pool: Pool, client: OpenAI, storage: S3Client, bucket: string): AttachmentLoader {
+export function attachmentLoader(
+  pool: Pool, client: OpenAI, storage: S3Client, bucket: string,
+  transcribe?: NonNullable<Parameters<typeof parseAttachment>[5]>["transcribe"],
+): AttachmentLoader {
   return (userId, attachmentId) => parseAttachment(pool, storage, bucket, userId, attachmentId, {
-    transcribe: async ({ wav }) => {
+    transcribe: transcribe ?? (async ({ wav }) => {
       const response = await client.audio.transcriptions.create({
         file: await toFile(wav, "audio.wav", { type: "audio/wav" }),
         model: process.env.OPENAI_TRANSCRIPTION_MODEL || "gpt-4o-mini-transcribe",
       });
       return response.text;
-    },
+    }),
   });
 }
 

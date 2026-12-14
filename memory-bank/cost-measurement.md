@@ -1,6 +1,10 @@
 # 第 52 步 · 生成成本测量
 
-已实测文字收集和带参考图的平台跳跃，两者均通过私有预览。生图与转写等待可用额度。试用人数、每人每月成功生成次数及预算待确认。
+已实测文字收集和带参考图的平台跳跃，两者均通过私有预览。生图与转写已接入百炼，等待配置 Key 后实测。试用人数、每人每月成功生成次数及预算待确认。
+
+## 配置百炼
+
+在项目根目录的本地 `.env` 填写 `DASHSCOPE_API_KEY`。如使用北京地域业务空间专属域名，再填写 `DASHSCOPE_WORKSPACE_ID`。Worker 使用这个 Key 调用两种模型。`OPENAI_API_KEY` 用于输入和发布审核，公司 Responses 网关凭据用于文字和视觉。更新配置后重建 Worker。[环境变量示例](../.env.example) · [创建百炼 API Key](https://help.aliyun.com/zh/model-studio/get-api-key)
 
 ## 采样
 
@@ -8,13 +12,14 @@
 2. 创建至少三类独立任务并保留任务 ID。使用文字生成短局收集游戏、使用参考图生成平台跳跃游戏，以及使用有声 MP4 并要求 AI 生成图片的游戏。通过私有预览验收成功产物。
 3. 在试用范围内加入可恢复失败和重试样本。记录产生费用的失败任务，重试沿用原任务 ID。将所有符合口径的任务列入同一次汇总。
 4. 在可访问相同 PostgreSQL 的终端运行 `pnpm --filter @supernova/worker measure:cost <人数> <每人每月成功次数> <任务 ID> [更多任务 ID]`。Compose 环境可在 Worker 容器内运行该命令。
-5. 核对文字、视觉、转写和生图各有记录。与供应商用量记录核对超时或缺失费用，补齐费率并记录差额。此时可以用试用规模计算建议月预算，再确认阈值。
+5. 核对文字、视觉、转写和生图各有记录。与供应商用量记录核对超时或缺失费用。汇总报告的 `totalsByCurrency` 分别显示 USD 和 CNY 的已知支出及月度推算。确认统一预算时记录使用的汇率及日期。
 
 月支出估算使用样本全部已知费用除以成功任务数，再乘预计月成功生成次数。样本费用包含最终失败和各次重试。存在待核对调用时，脚本输出的已知金额仅为下限。
 
 ## 模型与计价基线
 
 - 公司 Responses 网关运行 `gpt-6.2-sol`。本轮按 OpenAI 标准短上下文费率估算，输入、缓存读取和输出每百万 token 分别为 USD 2、0.10 和 10。账本样本未提供缓存写入用量。公司网关实际结算规则待确认。[模型费率](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+- 配置百炼后，`wan2.6-t2i` 按 CNY 0.20/张计价，`qwen3-asr-flash` 按 CNY 0.00022/秒计价。价格版本是 `dashscope-beijing-2026-12-15`，用量以每次响应为准。[百炼模型价格](https://help.aliyun.com/zh/model-studio/model-pricing)
 - 默认生图模型为 `gpt-image-2.6-flare`。OpenAI 的停用记录显示原默认模型 `gpt-image-1-mini` 已于 2026 年 12 月 1 日停用。[停用记录](https://developers.openai.com/api/docs/deprecations) · [生图模型费率](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare)
 - Compose 可覆盖文字、视觉、生图和转写模型。单次测算固定模型与费率版本。若切换模型，重新采样并记录对应费率。[API 价格](https://developers.openai.com/api/docs/pricing)
 

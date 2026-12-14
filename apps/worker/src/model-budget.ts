@@ -29,31 +29,46 @@ const pricingSchema = z.object({
   })),
 });
 
+export async function reserveModelCall(
+  pool: Pool, category: string, model: string, version: string | null, currency = "USD",
+) {
+  const current = modelContext.getStore();
+  if (!current) throw new Error("Model request requires a generation attempt.");
+  const limit = Number(process.env.GENERATION_MODEL_CALL_LIMIT ?? 120);
+  const maximum = Number.isSafeInteger(limit) && limit > 0 ? limit : 120;
+  const callId = randomUUID();
+  await withTransaction(pool, async (tx) => {
+    const result = await tx.query(`
+      update generation_attempts set model_calls = model_calls + 1
+      where id = $1 and lease_generation = $2 and status = 'running'
+        and lease_expires_at > now() and model_calls < $3
+    `, [current.attemptId, current.leaseGeneration, maximum]);
+    if (!result.rowCount) throw new GenerationFailure("quota_exceeded");
+    await tx.query(`
+      insert into agent_usage(id,attempt_id,stage,category,model,pricing_version,currency,status)
+      values ($1,$2,$3,$4,$5,$6,$7,'unknown')
+    `, [callId, current.attemptId, current.stage, category, model, version, currency]);
+  });
+  return async (result: {
+    ok: boolean; requestId?: string | null; usage?: object; amount?: bigint; model?: string;
+  }) => {
+    const status = !result.ok ? "failed" : result.amount === undefined ? "unknown" : "recorded";
+    await pool.query(`
+      update agent_usage set model=$2, provider_request_id=$3, usage=$4,
+        estimated_nanodollars=$5, status=$6 where id=$1 and status='unknown'
+    `, [callId, result.model ?? model, result.requestId?.slice(0, 160), result.usage ?? null, result.amount?.toString(), status]);
+  };
+}
+
 export function budgetedModelFetch(pool: Pool, request: typeof fetch = fetch): typeof fetch {
   const pricing = process.env.GENERATION_PRICING_JSON ? pricingSchema.parse(JSON.parse(process.env.GENERATION_PRICING_JSON)) : undefined;
   return async (input, init) => {
-    const current = modelContext.getStore();
-    if (!current) throw new Error("Model request requires a generation attempt.");
-    const limit = Number(process.env.GENERATION_MODEL_CALL_LIMIT ?? 120);
-    const maximum = Number.isSafeInteger(limit) && limit > 0 ? limit : 120;
     const url = new URL(input instanceof Request ? input.url : input);
     const model = requestModel(init?.body);
     const category = url.pathname.endsWith("/moderations") ? "moderation" :
       url.pathname.includes("/images/") ? "image" : url.pathname.includes("/audio/") ? "transcription" :
-      current.stage === "understand_assets" ? "vision" : "text";
-    const callId = randomUUID();
-    await withTransaction(pool, async (tx) => {
-      const result = await tx.query(`
-        update generation_attempts set model_calls = model_calls + 1
-        where id = $1 and lease_generation = $2 and status = 'running'
-          and lease_expires_at > now() and model_calls < $3
-      `, [current.attemptId, current.leaseGeneration, maximum]);
-      if (!result.rowCount) throw new GenerationFailure("quota_exceeded");
-      await tx.query(`
-        insert into agent_usage(id,attempt_id,stage,category,model,pricing_version,status)
-        values ($1,$2,$3,$4,$5,$6,'unknown')
-      `, [callId, current.attemptId, current.stage, category, model, pricing?.version ?? null]);
-    });
+      modelContext.getStore()?.stage === "understand_assets" ? "vision" : "text";
+    const record = await reserveModelCall(pool, category, model, pricing?.version ?? null);
 
     const response = await request(input, init);
     const requestId = response.headers.get("x-request-id");
@@ -63,11 +78,7 @@ export function budgetedModelFetch(pool: Pool, request: typeof fetch = fetch): t
     const usage = returned?.usage;
     const rate = pricing?.rates[returnedModel] ?? pricing?.rates[model];
     const amount = response.ok && category === "moderation" ? 0n : estimate(usage, rate, category);
-    const status = !response.ok ? "failed" : amount === undefined ? "unknown" : "recorded";
-    await pool.query(`
-      update agent_usage set model=$2, provider_request_id=$3, usage=$4,
-        estimated_nanodollars=$5, status=$6 where id=$1 and status='unknown'
-    `, [callId, returnedModel, requestId?.slice(0, 160), usage ?? null, amount?.toString(), status]);
+    await record({ ok: response.ok, model: returnedModel, requestId, usage, amount });
     return response;
   };
 }
