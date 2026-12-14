@@ -207,3 +207,15 @@ export const generationAttempts = pgTable("generation_attempts", {
   check("generation_attempts_attempt_no_positive", sql`${table.attemptNo} > 0`),
   check("generation_attempts_lease_generation_nonnegative", sql`${table.leaseGeneration} >= 0`),
 ]);
+
+export const agentEvents = pgTable("agent_events", {
+  attemptId: uuid("attempt_id").notNull().references(() => generationAttempts.id, { onDelete: "cascade" }),
+  seq: integer("seq").notNull(),
+  stage: text("stage").notNull(),
+  kind: text("kind").notNull(),
+  failureCode: text("failure_code"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.attemptId, table.seq] }),
+  check("agent_events_seq_positive", sql`${table.seq} > 0`),
+]);

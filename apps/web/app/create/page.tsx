@@ -1,4 +1,6 @@
+import { z } from "zod";
 import { requireUser } from "../../src/auth/session";
+import { latestGenerationTask } from "../../src/generation/progress";
 import { CreateComposer } from "./composer";
 import { generationLimits } from "../../src/generation/submit";
 import { logout } from "../login/actions";
@@ -7,10 +9,12 @@ import { resendVerification } from "../verify-email/actions";
 export default async function CreatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ verification?: string }>;
+  searchParams: Promise<{ verification?: string; task?: string }>;
 }) {
   const user = await requireUser("/create");
-  const { verification } = await searchParams;
+  const { verification, task } = await searchParams;
+  const canGenerate = Boolean(user.emailVerifiedAt || user.hasOAuthIdentity);
+  const taskId = canGenerate ? z.uuid().safeParse(task).data ?? await latestGenerationTask(user.id) : undefined;
   const verificationMessage = verification === "sent" ? "验证邮件已发送。" :
     verification === "limited" ? "请等待一分钟后再重试。" :
     verification === "unavailable" ? "暂时无法发送，请稍后重试。" : "";
@@ -30,7 +34,7 @@ export default async function CreatePage({
           {verificationMessage && <p role="status">{verificationMessage}</p>}
         </>
       )}
-      {(user.emailVerifiedAt || user.hasOAuthIdentity) && <CreateComposer limits={generationLimits()} />}
+      {canGenerate && <CreateComposer limits={generationLimits()} initialTaskId={taskId} />}
       <form action={logout}><button type="submit">退出登录</button></form>
     </main>
   );

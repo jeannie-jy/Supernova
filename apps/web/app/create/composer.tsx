@@ -3,6 +3,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { attachmentFormat, attachmentFormats } from "@supernova/shared";
 import styles from "./composer.module.css";
+import { TaskProgress } from "./task-progress";
 
 const maxAttachments = 5;
 const errors: Record<string, string> = {
@@ -31,7 +32,9 @@ function fileIdentity(file: File) {
   return JSON.stringify([file.name, file.size, file.lastModified]);
 }
 
-export function CreateComposer({ limits }: { limits: { daily: number; concurrent: number } }) {
+export function CreateComposer({ limits, initialTaskId }: {
+  limits: { daily: number; concurrent: number }; initialTaskId?: string;
+}) {
   const [idea, setIdea] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [selectionError, setSelectionError] = useState("");
@@ -39,6 +42,7 @@ export function CreateComposer({ limits }: { limits: { daily: number; concurrent
   const submission = useRef<{ input: string; key: string } | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [submissionMessage, setSubmissionMessage] = useState("");
+  const [taskId, setTaskId] = useState(initialTaskId);
 
   async function submit() {
     if (submitting || !idea.trim() || attachments.some((item) => item.status !== "ready")) return;
@@ -69,6 +73,7 @@ export function CreateComposer({ limits }: { limits: { daily: number; concurrent
       submission.current = undefined;
       setAttachments([]);
       setIdea("");
+      setTaskId(result.taskId);
       setSubmissionMessage("任务已加入生成队列。");
     } catch {
       setSubmissionMessage("提交失败，请重试。");
@@ -188,6 +193,7 @@ export function CreateComposer({ limits }: { limits: { daily: number; concurrent
         {submitting ? "提交中…" : "生成游戏"}
       </button>
       {submissionMessage && <p role="status">{submissionMessage}</p>}
+      {taskId && <TaskProgress key={taskId} taskId={taskId} />}
     </section>
   );
 }

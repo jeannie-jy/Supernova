@@ -1,0 +1,88 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { generationErrors, generationEventLabels, generationStages } from "@supernova/shared";
+
+const statuses = {
+  pending: "等待执行", running: "生成中", succeeded: "生成成功", failed: "生成失败",
+} as const;
+
+type PollResult = {
+  attempt: {
+    id: string; number: number; status: keyof typeof statuses; stage: keyof typeof generationStages | null;
+    failureCode: keyof typeof generationErrors | null; gameId: string; versionId: string | null;
+  };
+  events: {
+    seq: number; stage: keyof typeof generationStages; kind: keyof typeof generationEventLabels;
+    failureCode: keyof typeof generationErrors | null; createdAt: string;
+  }[];
+  after: number;
+  hasMore: boolean;
+};
+
+export function TaskProgress({ taskId }: { taskId: string }) {
+  const [progress, setProgress] = useState<PollResult>();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout>;
+    let cursor = "";
+    async function poll() {
+      let intervalMs = 2_000;
+      try {
+        const response = await fetch(`/api/generation-tasks/${taskId}${cursor}`, { signal: controller.signal, cache: "no-store" });
+        if (response.status === 404 || response.status === 401) {
+          if (!controller.signal.aborted) setError("任务暂不可用。");
+          return;
+        }
+        if (!response.ok) throw new Error("Progress unavailable");
+        const result: PollResult = await response.json();
+        if (controller.signal.aborted) return;
+        cursor = `?attempt=${result.attempt.id}&after=${result.after}`;
+        setProgress((previous) => ({
+          ...result,
+          events: previous?.attempt.id === result.attempt.id ? [...previous.events, ...result.events] : result.events,
+        }));
+        setError("");
+        if (result.hasMore) intervalMs = 0;
+        else if (result.attempt.status === "succeeded" || result.attempt.status === "failed") intervalMs = 5_000;
+      } catch {
+        if (!controller.signal.aborted) setError("暂时无法读取进度，正在重试。");
+      }
+      if (!controller.signal.aborted) timeout = setTimeout(poll, intervalMs);
+    }
+    void poll();
+    return () => { controller.abort(); clearTimeout(timeout); };
+  }, [taskId]);
+
+  const attempt = progress?.attempt;
+  return (
+    <section aria-labelledby="progress-heading">
+      <h3 id="progress-heading">生成进度</h3>
+      {error && <p role="alert">{error}</p>}
+      {!attempt && !error && <p role="status">正在读取任务…</p>}
+      {attempt && (
+        <>
+          <p role="status">第 {attempt.number} 次尝试 · {statuses[attempt.status]}
+            {attempt.stage && <> · {generationStages[attempt.stage]}</>}
+          </p>
+          {attempt.status === "failed" && <p>{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}
+          {attempt.versionId && <Link href={`/preview/${attempt.gameId}/${attempt.versionId}`}>预览版本</Link>}
+          {progress.events.length > 0 && (
+            <ol aria-label="执行日志">
+              {progress.events.map(({ seq, stage, kind, failureCode, createdAt }) => (
+                <li key={seq}>
+                  <time dateTime={createdAt}>{new Date(createdAt).toLocaleTimeString()}</time>
+                  {" · "}{generationStages[stage]} · {generationEventLabels[kind]}
+                  {failureCode && <> · {generationErrors[failureCode]}</>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

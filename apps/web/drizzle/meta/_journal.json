@@ -78,6 +78,13 @@
       "when": 1797250570249,
       "tag": "0010_private-uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797252651824,
+      "tag": "0011_agent-events",
+      "breakpoints": true
     }
   ]
 }

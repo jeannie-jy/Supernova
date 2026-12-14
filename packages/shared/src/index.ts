@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 export { attachmentFormat, attachmentFormats } from "./attachments.js";
+export {
+  generationStages, generationEventLabels, generationErrors,
+  type GenerationStage, type GenerationEventKind, type GenerationErrorCode,
+} from "./generation-progress.js";
 
 export const serviceIdentitySchema = z.strictObject({
   platform: z.literal("Supernova"),

@@ -1,0 +1,30 @@
+export const generationStages = {
+  queued: "等待执行",
+  review_input: "审核输入",
+  understand_assets: "理解素材",
+  plan_game: "策划游戏",
+  generate_game: "生成游戏",
+  generate_images: "生成图片",
+  build_game: "构建游戏",
+  test_game: "试玩验证",
+  register_version: "登记版本",
+} as const;
+
+export const generationEventLabels = {
+  started: "开始",
+  completed: "完成",
+  failed: "失败",
+} as const;
+
+export const generationErrors = {
+  invalid_input: "素材或创意无法处理，请检查输入。",
+  content_rejected: "输入未通过内容审核，请修改后提交。",
+  quota_exceeded: "任务达到资源上限，请缩小创作范围。",
+  temporarily_unavailable: "生成服务暂时不可用，请稍后重试。",
+  invalid_artifact: "游戏未通过试玩验证。",
+  internal_error: "生成任务执行失败。",
+} as const;
+
+export type GenerationStage = keyof typeof generationStages;
+export type GenerationEventKind = keyof typeof generationEventLabels;
+export type GenerationErrorCode = keyof typeof generationErrors;

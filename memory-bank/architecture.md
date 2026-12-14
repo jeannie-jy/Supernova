@@ -168,3 +168,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 任务提交持有账号行锁，依次检查幂等键、每日额度、并发和附件归属。pg-boss 使用 Drizzle 事务适配器，以首次尝试 ID 作为消息 ID，随业务数据一同提交。[任务事务](../apps/web/src/generation/submit.ts) · [请求处理](../apps/web/src/generation/request.ts)
 - 迁移入口初始化 pg-boss 的独立 schema 和生成队列。Create 在网络失败时保留请求幂等键，按服务端响应展示提交结果及额度提示。[队列配置](../apps/web/src/generation/queue.ts) · [迁移入口](../apps/web/scripts/migrate.mjs) · [输入组件](../apps/web/app/create/composer.tsx)
+
+## 第 29 步进度事件
+
+- Worker 在尝试事务中核对租约代数并串行分配事件序号。事件只写固定阶段、类型和错误码，公开给创作者的文案由共享字典生成。[事件写入](../apps/worker/src/generation-events.ts) · [迁移](../apps/web/drizzle/0011_agent-events.sql) · [共享字典](../packages/shared/src/generation-progress.ts)
+- 进度查询核对任务和作品归属，最新尝试与事件在同一读快照中取得。客户端用尝试 ID 和序号分页，尝试变化时替换日志。[进度查询](../apps/web/src/generation/progress.ts) · [Create 进度面板](../apps/web/app/create/task-progress.tsx)
