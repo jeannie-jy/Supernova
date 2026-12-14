@@ -87,3 +87,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 两个提供方共享显式绑定规则。账号设置表单通过同源 POST 发起绑定，沿用各提供方的回调，并附带站内会话摘要。[账号设置](../apps/web/app/settings/account/page.tsx) · [绑定规则](../apps/web/src/auth/oauth-binding.ts) · [迁移](../apps/web/drizzle/0004_oauth-binding.sql)
 - 完成绑定前校验浏览器与原始会话。写入事务锁定有效的会话记录，通过唯一约束保护提供方身份归属及同一个用户对同一提供方的绑定。[身份关联](../apps/web/src/auth/oauth-identity.ts)
+
+## 第 11 步作品、版本与发布请求
+
+- 作品表保存归属、可见性、当前公开版本、发布资料和修订号。版本表登记对象存储的 manifest 与资源索引。发布请求保存目标版本和资料快照。[表定义](../apps/web/src/db/schema.ts)
+- 作品的公开版本和发布请求通过组合外键限定在同一作品。作品内版本号唯一，公开状态要求存在公开版本指针。[迁移](../apps/web/drizzle/0005_design-versions.sql)

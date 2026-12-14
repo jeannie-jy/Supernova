@@ -1,4 +1,8 @@
-import { index, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  check, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 
 export const users = pgTable(
   "users",
@@ -55,3 +59,73 @@ export const oauthAttempts = pgTable("oauth_attempts", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
 });
+
+export const gameVisibility = pgEnum("game_visibility", [
+  "draft", "published", "withdrawn", "restricted",
+]);
+export const publicationStatus = pgEnum("publication_status", [
+  "pending", "checking", "approved", "rejected", "needs_review", "superseded",
+]);
+
+export const games = pgTable("games", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id),
+  visibility: gameVisibility("visibility").notNull().default("draft"),
+  currentPublishedVersionId: uuid("current_published_version_id"),
+  sourceVersionId: uuid("source_version_id"),
+  publicationRevision: integer("publication_revision").notNull().default(0),
+  publishedMetadata: jsonb("published_metadata"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+}, (table) => [
+  foreignKey({
+    name: "games_current_published_version_fk",
+    columns: [table.id, table.currentPublishedVersionId],
+    foreignColumns: [gameVersions.gameId, gameVersions.id],
+  }),
+  foreignKey({
+    name: "games_source_version_fk",
+    columns: [table.sourceVersionId],
+    foreignColumns: [gameVersions.id],
+  }),
+  check("games_publication_revision_nonnegative", sql`${table.publicationRevision} >= 0`),
+  check("games_published_version_required", sql`
+    ${table.visibility} <> 'published' or ${table.currentPublishedVersionId} is not null
+  `),
+]);
+
+export const gameVersions = pgTable("game_versions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  gameId: uuid("game_id").notNull().references((): AnyPgColumn => games.id),
+  versionNo: integer("version_no").notNull(),
+  manifestObjectKey: text("manifest_object_key").notNull(),
+  manifestSha256: text("manifest_sha256").notNull(),
+  resourceIndex: jsonb("resource_index").notNull(),
+  runtimeProtocolVersion: integer("runtime_protocol_version").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique("game_versions_game_id_id_unique").on(table.gameId, table.id),
+  unique("game_versions_game_version_no_unique").on(table.gameId, table.versionNo),
+  check("game_versions_version_no_positive", sql`${table.versionNo} > 0`),
+  check("game_versions_protocol_version_positive", sql`${table.runtimeProtocolVersion} > 0`),
+  check("game_versions_manifest_sha256_format", sql`${table.manifestSha256} ~ '^[0-9a-f]{64}$'`),
+]);
+
+export const publicationRequests = pgTable("publication_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  gameId: uuid("game_id").notNull(),
+  versionId: uuid("version_id").notNull(),
+  submittedBy: uuid("submitted_by").notNull().references(() => users.id),
+  publicationRevision: integer("publication_revision").notNull(),
+  metadataSnapshot: jsonb("metadata_snapshot").notNull(),
+  status: publicationStatus("status").notNull().default("pending"),
+  reviewReason: text("review_reason"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+}, (table) => [
+  foreignKey({
+    name: "publication_requests_game_version_fk",
+    columns: [table.gameId, table.versionId],
+    foreignColumns: [gameVersions.gameId, gameVersions.id],
+  }),
+  check("publication_requests_revision_nonnegative", sql`${table.publicationRevision} >= 0`),
+]);
