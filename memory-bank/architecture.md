@@ -191,3 +191,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - Worker 依据原始快照和附件归属读取已审核输入，将创意、提取内容、图像和转写标记为不可信数据。素材理解模型只接收当前任务的资料，输出校验覆盖全部附件 ID，并拒绝工具调用。[素材理解与转写](../apps/worker/src/asset-understanding.ts)
 - 阶段结果以尝试 ID 和阶段唯一登记，写入受租约保护。保存经校验的结构化摘要供下游复用。[阶段结果](../apps/worker/src/stage-results.ts) · [迁移](../apps/web/drizzle/0013_generation-stage-results.sql)
+
+## 第 34 步游戏策划
+
+- 策划 Agent 将素材摘要转为首版游戏规格，明确输入方式、胜负条件和可选时间限制。规格经校验后保存，超出范围的结果记录固定失败码并结束尝试。[策划阶段](../apps/worker/src/game-planning.ts) · [队列消费入口](../apps/worker/src/generation-consumer.ts)

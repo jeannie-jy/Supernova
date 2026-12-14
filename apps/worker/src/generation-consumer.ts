@@ -4,6 +4,7 @@ import { Command } from "@langchain/langgraph";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { recordGenerationEvent } from "./generation-events.js";
+import { GenerationFailure } from "./generation-failure.js";
 import { claimGeneration, finishGeneration, pauseGeneration, renewGeneration, withTransaction } from "./generation-lease.js";
 import { generationWorkflow, type WorkflowStage } from "./generation-workflow.js";
 
@@ -44,7 +45,17 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
             tx, id, claim.lease_generation, { stage, kind: "started" },
           ));
           if (!started) throw new Error("Generation lease expired.");
-          const decision = await execute(stage, id, signal, claim.lease_generation);
+          let decision;
+          try {
+            decision = await execute(stage, id, signal, claim.lease_generation);
+          } catch (error) {
+            if (error instanceof GenerationFailure) {
+              await withTransaction(pool, (tx) => recordGenerationEvent(
+                tx, id, claim.lease_generation, { stage, kind: "failed", failureCode: error.code },
+              ));
+            }
+            throw error;
+          }
           const recorded = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "completed" },
           ));
@@ -68,6 +79,10 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
         const rejected = value.decision !== "allowed";
         if (!await finishGeneration(pool, claim, rejected ? "failed" : "succeeded", rejected ? "content_rejected" : undefined)) {
           throw new Error("Generation lease expired.");
+        }
+      } catch (error) {
+        if (!(error instanceof GenerationFailure) || !await finishGeneration(pool, claim, "failed", error.code)) {
+          throw error;
         }
       } finally {
         clearInterval(heartbeat);
