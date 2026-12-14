@@ -199,3 +199,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 35 步规则生成
 
 - 生成节点校验受限规则及角色、道具和背景图片需求。格式或规则校验失败时，最多两次使用固定反馈请求纠正。通过校验的结果按尝试保存供后续生图和构建使用。[规则生成](../apps/worker/src/game-generation.ts)
+
+## 第 36 步生图与打包
+
+- 生图节点生成并审核 PNG，私有缓存键由尝试 ID 和图片需求摘要组成。构建读取批准清单后核对素材摘要。[生图阶段](../apps/worker/src/game-images.ts) · [构建入口](../apps/worker/src/game-build.ts)
+- 样本和生成版本共用打包器，使用固定 Phaser 入口并把图片登记为独立资源。[通用打包器](../packages/game-runtime/scripts/pack-game.mjs)

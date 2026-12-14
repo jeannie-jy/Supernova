@@ -2,6 +2,7 @@
   "name": "@supernova/game-runtime",
   "private": true,
   "type": "module",
+  "exports": { "./pack": "./scripts/pack-game.mjs" },
   "scripts": {
     "build": "tsc --noEmit",
     "pack:sample": "node scripts/pack-sample.mjs",

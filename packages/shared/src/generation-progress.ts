@@ -23,6 +23,8 @@ export const generationErrors = {
   temporarily_unavailable: "生成服务暂时不可用，请稍后重试。",
   invalid_artifact: "游戏未通过试玩验证。",
   invalid_game_rules: "生成结果未通过规则校验，请调整创意后重新生成。",
+  invalid_generated_image: "图片生成结果无法使用，请重试生成。",
+  image_review_failed: "生成的图片未通过自动审核，请修改图片描述。",
   unsupported_game: "该创意超出当前支持的玩法范围。可以改成单人 2D 收集、限时生存或平台跳跃后重新生成。",
   internal_error: "生成任务执行失败。",
 } as const;
