@@ -26,7 +26,7 @@ export default async function GameDetails({ params, searchParams }: {
   }
 
   return (
-    <main>
+    <main className={styles.page}>
       <p><Link href={catalogUrl(filters)}>返回首页</Link></p>
       <h1>{game.title}</h1>
       <GameCover game={game} />

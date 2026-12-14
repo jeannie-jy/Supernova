@@ -1,4 +1,5 @@
-import { GamePlayer } from "../../../src/games/player";
+import { PublicPlayer } from "../../../src/games/public-player";
+import styles from "../../../src/games/catalog.module.css";
 import { redirect } from "next/navigation";
 import { findPublishedGame } from "../../../src/games/catalog";
 import { reportGame, reportReasons } from "../../../src/games/reports";
@@ -24,10 +25,11 @@ export default async function PlayPage({ params, searchParams }: {
     redirect(`/play/${gameId}?report=${result}#report`);
   }
   return (
-    <main>
+    <main className={styles.page}>
       <h1>{game?.title ?? "Play"}</h1>
       {game?.instructions && <p>{game.instructions}</p>}
-      <GamePlayer gameId={gameId} runtimeOrigin={process.env.RUNTIME_ORIGIN ?? "http://127.0.0.1:8080"} />
+      {versionId ? <PublicPlayer gameId={gameId} runtimeOrigin={process.env.RUNTIME_ORIGIN ?? "http://127.0.0.1:8080"} /> :
+        <p role="status">游戏暂不可用</p>}
       {report && Object.hasOwn(messages, report) && <p role="status">{messages[report]}</p>}
       {versionId && <details id="report" open={Boolean(report)}>
         <summary>举报游戏</summary>

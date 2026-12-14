@@ -57,3 +57,11 @@
   display: grid;
   gap: 0.25rem;
 }
+.page, .card {
+  overflow-wrap: anywhere;
+}
+
+.filters label, .filters input, .filters select {
+  min-width: 0;
+  max-width: 100%;
+}

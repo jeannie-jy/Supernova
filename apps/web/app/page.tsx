@@ -24,7 +24,7 @@ export default async function Home({ searchParams }: {
   const tags = catalog?.tags ?? [];
 
   return (
-    <main>
+    <main className={styles.page}>
       <h1>{identity.platform}</h1>
       <nav aria-label="账号">
         <Link href="/create">Create</Link>{" "}

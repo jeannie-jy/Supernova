@@ -263,3 +263,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 50 步业务事件和指标
 
 - 业务事件视图关联生成尝试、发布申请、游玩与举报记录。启动票据绑定本次启动，失败时仅记录阶段和固定错误码。[事件视图](../apps/web/drizzle/0021_business-events.sql) · [指标查询](../apps/web/src/games/metrics.ts)
+
+## 第 51 步移动端 Play
+
+- 公开 Play 通过 CSS 媒体查询判断视口和主要指针，移动设备显示键盘游玩提示。桌面设备继续使用原运行器和授权流程。[公开播放器](../apps/web/src/games/public-player.tsx)
