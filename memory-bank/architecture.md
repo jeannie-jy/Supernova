@@ -248,3 +248,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 46 步 Remix
 
 - 派生时锁定当前公开来源，确认版本仍获授权。草稿保存公开资料快照、来源版本与署名，最多把三张已发布图片登记为派生者持有的素材引用。生成、试玩和发布沿用派生作品自身的流程。[派生服务](../apps/web/src/games/remix.ts) · [迁移](../apps/web/drizzle/0017_remix-seed.sql)
+
+## 第 47 步治理会话
+
+- 管理员密码用配置的 Argon2id 哈希验证。会话令牌仅在 `/admin` 路径使用，数据库保留摘要、八小时有效期和撤销时间。数据库限制全站每分钟最多十次密码校验。[管理员会话](../apps/web/src/auth/admin-session.ts) · [迁移](../apps/web/drizzle/0018_admin-sessions.sql)
