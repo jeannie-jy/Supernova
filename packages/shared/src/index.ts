@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export { attachmentFormat, attachmentFormats } from "./attachments.js";
+
 export const serviceIdentitySchema = z.strictObject({
   platform: z.literal("Supernova"),
   service: z.enum(["web", "worker"]),

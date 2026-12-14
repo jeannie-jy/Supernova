@@ -150,3 +150,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 24 步公开游玩计数
 
 - 公开启动票据绑定游玩会话，浏览器在当前标签页保存会话以跨刷新去重。收到沙箱就绪消息后上报。Play API 校验票据与当前发布版本，按作品和会话的组合主键幂等登记。[播放器](../apps/web/src/games/player.tsx) · [资源授权与计数](../apps/web/src/games/artifact-access.ts) · [数据库迁移](../apps/web/drizzle/0009_game-plays.sql)
+
+## 第 25 步私有上传
+
+- 上传登记为当前用户创建私有对象键并签发有效期五分钟的 PUT 地址，绑定内容类型、大小及 SHA-256。完成确认通过内网读取对象，核验归属和实际字节，再将状态更新为 ready 或 rejected。后续解析负责完整解码及媒体时长核验。[上传服务](../apps/web/src/uploads/service.ts) · [格式与限额](../packages/shared/src/attachments.ts) · [迁移](../apps/web/drizzle/0010_private-uploads.sql)

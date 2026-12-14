@@ -133,6 +133,25 @@ export const gamePlays = pgTable("game_plays", {
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.gameId, table.sessionId] })]);
 
+export const uploadStatus = pgEnum("upload_status", ["pending", "ready", "rejected"]);
+
+export const uploads = pgTable("uploads", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  filename: text("filename").notNull(),
+  mediaType: text("media_type").notNull(),
+  byteSize: integer("byte_size").notNull(),
+  sha256: text("sha256").notNull(),
+  status: uploadStatus("status").notNull().default("pending"),
+  failureCode: text("failure_code"),
+  objectKey: text("object_key"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("uploads_owner_idx").on(table.userId),
+  check("uploads_ready_key_required", sql`(${table.status} = 'ready') = (${table.objectKey} is not null)`),
+]);
+
 export const publicationRequests = pgTable("publication_requests", {
   id: uuid("id").defaultRandom().primaryKey(),
   gameId: uuid("game_id").notNull(),
