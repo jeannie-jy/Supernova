@@ -2,7 +2,7 @@ import { and, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { fromDrizzle, type PgBoss } from "pg-boss";
 import { z } from "zod";
 import { db } from "../db";
-import { games, generationAttempts, generationTasks, uploads, users } from "../db/schema";
+import { games, generationAttempts, generationTasks, moderationActions, uploads, users } from "../db/schema";
 import { createGenerationBoss, generationQueue } from "./queue";
 
 export const generationInputSchema = z.object({
@@ -19,7 +19,7 @@ function configuredLimit(value: string | undefined, fallback: number) {
   return Number.isSafeInteger(limit) && limit > 0 ? limit : fallback;
 }
 
-export async function retryGeneration(userId: string, taskId: string) {
+export async function retryGeneration(userId: string, taskId: string, audit?: { adminId: string; reason: string }) {
   const boss = await getBoss();
   return db.transaction(async (tx) => {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
@@ -47,6 +47,9 @@ export async function retryGeneration(userId: string, taskId: string) {
       id: attempt.id, db: fromDrizzle(tx, sql), retryLimit: 3, retryDelay: 15, retryBackoff: true,
     });
     if (!jobId) throw new Error("Generation queue did not accept the attempt.");
+    if (audit) await tx.insert(moderationActions).values({
+      ...audit, action: "retry_task", targetId: taskId, before: "failed", after: "pending",
+    });
     return { attemptId: attempt.id };
   });
 }

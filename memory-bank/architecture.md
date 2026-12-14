@@ -255,3 +255,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## 第 48 步举报受理
 
 - Play 表单绑定页面所见版本，提交时核对公开指针。事务按提交者串行校验限额，按提交者、版本和原因去重。[举报服务](../apps/web/src/games/reports.ts) · [迁移](../apps/web/drizzle/0019_game-reports.sql)
+
+## 第 49 步治理处置
+
+- 后台的处置请求在服务端再次验证管理员会话，审核决策与队列消息同事务写入。限制或解除限制推进发布修订号，解除限制后作品处于已下架状态。[治理服务](../apps/web/src/games/governance.ts) · [迁移](../apps/web/drizzle/0020_moderation-actions.sql)

@@ -45,7 +45,13 @@ export async function resolvePublication(pool: Pool, requestId: string, decision
 
 export async function startPublicationConsumer(pool: Pool, boss: PgBoss, store: ObjectStore, moderate: InputModerator) {
   await boss.work("game-publication", { includeMetadata: true, pollingIntervalSeconds: 1 }, async ([job]) => {
-    const { requestId } = z.object({ requestId: z.uuid() }).parse(job.data);
+    const { requestId, decision } = z.object({
+      requestId: z.uuid(), decision: z.enum(["approved", "rejected"]).optional(),
+    }).parse(job.data);
+    if (decision) {
+      await resolvePublication(pool, requestId, decision, decision === "rejected" ? "人工审核未通过。" : null);
+      return;
+    }
     const claimed = await pool.query(`
       update publication_requests set status='checking' where id=$1 and status in ('pending','checking')
     `, [requestId]);
