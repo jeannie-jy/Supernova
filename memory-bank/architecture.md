@@ -44,3 +44,13 @@ Web 和 Worker 都依赖共享包。根构建先生成共享包的 JavaScript �
 | [Caddyfile](../infra/runtime/Caddyfile) | 提供独立运行域的占位页面和健康接口。 |
 
 Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compose 内部网络连接。Mailpit 监听本地 SMTP，浏览器可从同一台主机查看测试邮件。
+
+## 第 04 步建立的账号数据边界
+
+| 文件 | 用途 |
+| --- | --- |
+| [数据库连接](../apps/web/src/db/index.ts)、[账号表定义](../apps/web/src/db/schema.ts) | Web 通过 Drizzle 和 PostgreSQL 连接池访问用户与密码凭据表。 |
+| [迁移配置](../apps/web/drizzle.config.ts)、[初始迁移](../apps/web/drizzle/0000_account-registration.sql)、[迁移执行入口](../apps/web/scripts/migrate.mjs) | 生成并执行版本化 SQL。Compose 在 PostgreSQL 接受 TCP 连接后运行一次迁移，成功后启动 Web。 |
+| [注册表单](../apps/web/app/register/page.tsx)、[注册操作](../apps/web/app/register/actions.ts) | 从首页进入邮箱注册，服务端校验输入并在事务中创建用户与 Argon2id 凭据。数据库唯一约束防止并发创建重复账号。 |
+
+规范化邮箱在用户表中可空且唯一，预留第三方账号无邮箱的场景。密码凭据独立存放。注册记录的邮箱验证时间初始为空。

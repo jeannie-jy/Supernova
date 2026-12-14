@@ -2,10 +2,28 @@ x-app: &app
   image: supernova-local
   build: .
 
+x-database: &database
+  DATABASE_HOST: postgres
+  POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+  POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
 services:
+  migrate:
+    <<: *app
+    command: ["pnpm", "--filter", "@supernova/web", "db:migrate"]
+    environment: *database
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   web:
     <<: *app
     command: ["pnpm", "--filter", "@supernova/web", "start", "--hostname", "0.0.0.0"]
+    environment: *database
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
@@ -17,11 +35,7 @@ services:
   worker:
     <<: *app
     command: ["pnpm", "--filter", "@supernova/worker", "start"]
-    environment:
-      DATABASE_HOST: postgres
-      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    environment: *database
     depends_on:
       postgres:
         condition: service_healthy
@@ -40,7 +54,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 3s
       retries: 12
