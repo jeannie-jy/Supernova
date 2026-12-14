@@ -204,3 +204,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 生图节点生成并审核 PNG，私有缓存键由尝试 ID 和图片需求摘要组成。构建读取批准清单后核对素材摘要。[生图阶段](../apps/worker/src/game-images.ts) · [构建入口](../apps/worker/src/game-build.ts)
 - 样本和生成版本共用打包器，使用固定 Phaser 入口并把图片登记为独立资源。[通用打包器](../packages/game-runtime/scripts/pack-game.mjs)
+
+## 第 37 步沙箱验证
+
+- 检查服务在内部网络的限额容器中构建候选游戏。Playwright 用受控资源加载 Phaser，核对收集分数、生存计时和平台跳跃终点。[检查服务](../infra/game-check/server.mjs) · [容器配置](../compose.yaml)
+- 失败证据映射到固定修复建议。LangGraph 最多返回生成节点两次，每轮规则、审核素材和检查结果按修订保存，只有验证通过的修订进入登记。[测试阶段](../apps/worker/src/game-test.ts) · [工作流](../apps/worker/src/generation-workflow.ts)

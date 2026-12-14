@@ -23,10 +23,11 @@ const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
 const hash = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
 
 export function createGameImages(pool: Pool, store: ObjectStore, generate: Generate, moderate: InputModerator): WorkflowStage {
-  return async (stage, attemptId, signal, leaseGeneration) => {
+  return async (stage, attemptId, signal, leaseGeneration, context) => {
     if (stage !== "generate_images") return;
-    if (await readStageResult(pool, attemptId, stage, approvedImages)) return;
-    const game = await readStageResult(pool, attemptId, "generate_game", generatedGame);
+    const revision = context?.revision ?? 0;
+    if (await readStageResult(pool, attemptId, stage, approvedImages, revision)) return;
+    const game = await readStageResult(pool, attemptId, "generate_game", generatedGame, revision);
     if (!game) throw new GenerationFailure("invalid_game_rules");
     const images = [];
     for (const request of game.images) {
@@ -49,7 +50,7 @@ export function createGameImages(pool: Pool, store: ObjectStore, generate: Gener
       }
       images.push({ id: request.id, key, digest: hash(bytes) });
     }
-    await saveStageResult(pool, attemptId, leaseGeneration, stage, { images });
+    await saveStageResult(pool, attemptId, leaseGeneration, stage, { images }, revision);
   };
 }
 
@@ -69,8 +70,8 @@ export function gameImagesStage(pool: Pool, client: OpenAI, store: ObjectStore) 
   }, (input, signal) => moderateInput(client, input, signal));
 }
 
-export async function readApprovedImages(pool: Pool, store: ObjectStore, attemptId: string) {
-  const approved = await readStageResult(pool, attemptId, "generate_images", approvedImages);
+export async function readApprovedImages(pool: Pool, store: ObjectStore, attemptId: string, revision = 0) {
+  const approved = await readStageResult(pool, attemptId, "generate_images", approvedImages, revision);
   if (!approved) throw new Error("Image review has not completed.");
   return Promise.all(approved.images.map(async ({ id, digest, key }) => {
     const bytes = await store.read(key);

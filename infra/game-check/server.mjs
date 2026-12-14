@@ -1,0 +1,131 @@
+import { createServer } from "node:http";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { packGame } from "/workspace/packages/game-runtime/scripts/pack-game.mjs";
+
+const maxBodyBytes = 40 * 1024 * 1024;
+const origin = "http://game-check.invalid";
+const html = '<!doctype html><meta charset="utf-8"><div id="game"></div>';
+let busy = false;
+
+async function verify({ assets, rules, plan }) {
+  const directory = await mkdtemp("/tmp/game-check-");
+  try {
+    const manifest = await packGame(directory, {
+      gameId: "checker",
+      versionId: "candidate",
+      rules,
+      images: assets.map(({ id, png }) => ({ id, bytes: Buffer.from(png, "base64") })),
+    });
+    const entry = await readFile(join(directory, manifest.entry.path));
+    return await verifyBrowser({ entry, assets, rules, plan });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+async function verifyBrowser({ entry, assets, rules, plan }) {
+  const browser = await chromium.launch({
+    args: ["--disable-dev-shm-usage", "--disable-background-networking"],
+  });
+  try {
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const page = await context.newPage();
+    const images = new Map(assets.map(({ id, png }) => ["/assets/" + id + ".png", png]));
+    await context.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+      if (url.pathname === "/entry.mjs") return route.fulfill({
+        contentType: "text/javascript", body: entry,
+      });
+      const image = images.get(url.pathname);
+      if (image) return route.fulfill({ contentType: "image/png", body: Buffer.from(image, "base64") });
+      return route.abort();
+    });
+    page.setDefaultTimeout(4_000);
+    await page.goto(origin, { timeout: 4_000 });
+    await page.evaluate(async (ids) => {
+      const module = await import("/entry.mjs");
+      const state = { ready: false, score: 0, result: null };
+      globalThis.fixture = state;
+      state.game = module.start(document.querySelector("#game"),
+        Object.fromEntries(ids.map((id) => [id, "/assets/" + id + ".png"])), {
+          ready: () => { state.ready = true; },
+          score: (score) => { state.score = score; },
+          end: (result) => { state.result = result; },
+        });
+    }, assets.map(({ id }) => id));
+    await page.waitForFunction(() => globalThis.fixture?.ready);
+    if (await page.evaluate(() => globalThis.fixture.result)) return "ended_at_start";
+    if (plan.mode === "collect" && rules.mode === "top-down") {
+      for (let index = 0; index < plan.win; index++) {
+        const point = rules.collectibles[index];
+        if (!point) return "score_target_unreachable";
+        await page.evaluate(({ x, y }) => {
+          const scene = globalThis.fixture.game.scene.getAt(0);
+          scene.player.body.reset(x, y);
+        }, point);
+        await page.waitForFunction((score) =>
+          globalThis.fixture.score >= score || globalThis.fixture.result !== null, index + 1);
+        const result = await page.evaluate(() => globalThis.fixture.result);
+        if (index + 1 < plan.win && result === "won") return "won_before_target";
+        if (result === "lost") return "score_target_unreachable";
+      }
+      await page.waitForFunction(() => globalThis.fixture.result === "won");
+    } else if (plan.mode === "platformer" && rules.mode === "platformer") {
+      await page.evaluate(({ x, y, width, height }) => {
+        const scene = globalThis.fixture.game.scene.getAt(0);
+        scene.player.body.reset(x + width / 2, y + height / 2);
+      }, rules.goal);
+      await page.waitForFunction(() => globalThis.fixture.result === "won");
+    } else if (plan.mode === "survive" && rules.mode === "top-down") {
+      await page.evaluate((seconds) => {
+        const scene = globalThis.fixture.game.scene.getAt(0);
+        scene.time.timeScale = Math.max(1, seconds * 2);
+      }, plan.win);
+      await page.waitForFunction(() => globalThis.fixture.result === "won");
+    } else {
+      return "game_mode_mismatch";
+    }
+    return null;
+  } finally {
+    await browser.close();
+  }
+}
+
+createServer({ requestTimeout: 15_000 }, async (request, response) => {
+  const reply = (status, body) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+  if (request.method !== "POST" || request.url !== "/test") return reply(404, {});
+  if (busy) return reply(503, {});
+  const size = Number(request.headers["content-length"]);
+  if (!Number.isSafeInteger(size) || size <= 0 || size > maxBodyBytes) return reply(413, {});
+  busy = true;
+  let deadline;
+  try {
+    const chunks = [];
+    let received = 0;
+    for await (const chunk of request) {
+      received += chunk.length;
+      if (received > size) return reply(413, {});
+      chunks.push(chunk);
+    }
+    const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const reason = await Promise.race([
+      verify(data),
+      new Promise((_, reject) => {
+        deadline = setTimeout(() => {
+          reject(new Error("Game validation timed out"));
+          setTimeout(() => process.exit(1), 250).unref();
+        }, 18_000);
+      }),
+    ]);
+    reply(200, { passed: reason === null, reason });
+  } catch {
+    reply(200, { passed: false, reason: "browser_test_failed" });
+  } finally {
+    clearTimeout(deadline);
+    busy = false;
+  }
+}).listen(3003, "0.0.0.0");

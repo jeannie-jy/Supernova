@@ -40,14 +40,14 @@ export async function startGenerationConsumer(pool: Pool, boss: PgBoss, execute:
         }, () => controller.abort());
       }, 8_000);
       try {
-        const graph = generationWorkflow(checkpointer, async (stage, id, signal) => {
+        const graph = generationWorkflow(checkpointer, async (stage, id, signal, context) => {
           const started = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "started" },
           ));
           if (!started) throw new Error("Generation lease expired.");
           let decision;
           try {
-            decision = await execute(stage, id, signal, claim.lease_generation);
+            decision = await execute(stage, id, signal, claim.lease_generation, context);
           } catch (error) {
             if (error instanceof GenerationFailure) {
               await withTransaction(pool, (tx) => recordGenerationEvent(

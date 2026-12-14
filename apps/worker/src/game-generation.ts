@@ -57,12 +57,13 @@ function validate(plan: Plan, { rules, images }: GeneratedGame): string | undefi
 }
 
 export function createGameGeneration(pool: Pool, generate: Generate): WorkflowStage {
-  return async (stage, attemptId, signal, leaseGeneration) => {
+  return async (stage, attemptId, signal, leaseGeneration, context) => {
     if (stage !== "generate_game") return;
-    if (await readStageResult(pool, attemptId, stage, generatedGame)) return;
+    const revision = context?.revision ?? 0;
+    if (await readStageResult(pool, attemptId, stage, generatedGame, revision)) return;
     const specification = await readStageResult(pool, attemptId, "plan_game", gamePlan);
     if (!specification || specification.plan.mode === "unsupported") throw new GenerationFailure("invalid_game_rules");
-    let feedback: string | undefined;
+    let feedback = context?.feedback;
     for (let call = 0; call < generationCalls; call++) {
       signal?.throwIfAborted();
       const result = generatedGame.safeParse(await generate(specification.plan, feedback, signal));
@@ -73,7 +74,7 @@ export function createGameGeneration(pool: Pool, generate: Generate): WorkflowSt
       feedback = validate(specification.plan, result.data);
       if (!feedback) {
         signal?.throwIfAborted();
-        await saveStageResult(pool, attemptId, leaseGeneration, stage, result.data);
+        await saveStageResult(pool, attemptId, leaseGeneration, stage, result.data, revision);
         return;
       }
     }

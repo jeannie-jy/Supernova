@@ -5,27 +5,38 @@ import type { GenerationStage } from "@supernova/shared";
 const workflowState = Annotation.Root({
   attemptId: Annotation<string>(),
   decision: Annotation<ReviewDecision>(),
+  revision: Annotation<number>({ reducer: (_, next) => next, default: () => 0 }),
+  feedback: Annotation<string>(),
+  repairPending: Annotation<boolean>(),
 });
 
 export type ReviewDecision = "allowed" | "rejected" | "needs_review";
+export type Repair = { feedback: string };
+export type StageContext = { revision: number; feedback?: string };
 
 export type WorkflowStage = (
   stage: GenerationStage,
   attemptId: string,
   signal: AbortSignal | undefined,
   leaseGeneration: number,
-) => Promise<ReviewDecision | void>;
+  context?: StageContext,
+) => Promise<ReviewDecision | Repair | void>;
 
 export function generationWorkflow(
   checkpointer: PostgresSaver,
-  execute: (stage: GenerationStage, attemptId: string, signal?: AbortSignal) => Promise<ReviewDecision | void>,
+  execute: (stage: GenerationStage, attemptId: string, signal: AbortSignal | undefined,
+    context: StageContext) => Promise<ReviewDecision | Repair | void>,
 ) {
   const run = (stage: GenerationStage) => async (
     state: typeof workflowState.State, config: { signal?: AbortSignal },
   ) => {
     config.signal?.throwIfAborted();
-    const decision = await execute(stage, state.attemptId, config.signal);
+    const decision = await execute(stage, state.attemptId, config.signal, state);
     config.signal?.throwIfAborted();
+    if (decision && typeof decision === "object") {
+      return { revision: state.revision + 1, feedback: decision.feedback, repairPending: true };
+    }
+    if (stage === "test_game") return { repairPending: false };
     return decision ? { decision } : {};
   };
   return new StateGraph(workflowState)
@@ -53,7 +64,9 @@ export function generationWorkflow(
     .addEdge("generate_game", "generate_images")
     .addEdge("generate_images", "build_game")
     .addEdge("build_game", "test_game")
-    .addEdge("test_game", "register_version")
+    .addConditionalEdges("test_game", (state) =>
+      state.repairPending ? "generate_game" : "register_version",
+    ["generate_game", "register_version"])
     .addEdge("register_version", END)
     .compile({ checkpointer });
 }

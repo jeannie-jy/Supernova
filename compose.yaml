@@ -61,7 +61,8 @@ services:
       S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
       S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
       ATTACHMENT_PARSER_URL: http://attachment-parser:3002/parse
-    networks: [default, attachment-parsing]
+      GAME_CHECK_URL: http://game-check:3003/test
+    networks: [default, attachment-parsing, game-checking]
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,6 +80,19 @@ services:
     mem_limit: 384m
     cpus: 1.0
     pids_limit: 48
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  game-check:
+    build:
+      context: .
+      dockerfile: infra/game-check/Dockerfile
+    networks: [game-checking]
+    read_only: true
+    tmpfs: ["/tmp:size=192m,mode=1777"]
+    mem_limit: 768m
+    cpus: 2.0
+    pids_limit: 128
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
@@ -145,4 +159,6 @@ volumes:
 
 networks:
   attachment-parsing:
+    internal: true
+  game-checking:
     internal: true

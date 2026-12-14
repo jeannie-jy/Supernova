@@ -3,14 +3,18 @@ import type { GenerationStage } from "@supernova/shared";
 import type { z } from "zod";
 import { withTransaction } from "./generation-lease.js";
 
-export async function readStageResult<T>(pool: Pool, attemptId: string, stage: GenerationStage, schema: z.ZodType<T>) {
+function stageKey(stage: GenerationStage, revision: number) {
+  return revision ? stage + ":" + revision : stage;
+}
+
+export async function readStageResult<T>(pool: Pool, attemptId: string, stage: GenerationStage, schema: z.ZodType<T>, revision = 0) {
   const { rows: [row] } = await pool.query<{ result: unknown }>(
-    "select result from generation_stage_results where attempt_id = $1 and stage = $2", [attemptId, stage],
+    "select result from generation_stage_results where attempt_id = $1 and stage = $2", [attemptId, stageKey(stage, revision)],
   );
   return row ? schema.parse(row.result) : undefined;
 }
 
-export async function saveStageResult(pool: Pool, attemptId: string, leaseGeneration: number, stage: GenerationStage, result: object) {
+export async function saveStageResult(pool: Pool, attemptId: string, leaseGeneration: number, stage: GenerationStage, result: object, revision = 0) {
   await withTransaction(pool, async (tx) => {
     const guard = await tx.query(`
       select id from generation_attempts where id = $1 and lease_generation = $2
@@ -20,6 +24,6 @@ export async function saveStageResult(pool: Pool, attemptId: string, leaseGenera
     await tx.query(`
       insert into generation_stage_results (attempt_id, stage, result)
       values ($1, $2, $3) on conflict (attempt_id, stage) do nothing
-    `, [attemptId, stage, result]);
+    `, [attemptId, stageKey(stage, revision), result]);
   });
 }
