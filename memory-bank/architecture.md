@@ -268,7 +268,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 公开 Play 通过 CSS 媒体查询判断视口和主要指针，移动设备显示键盘游玩提示。桌面设备继续使用原运行器和授权流程。[公开播放器](../apps/web/src/games/public-player.tsx)
 
-## 第 52 步成本测算准备
+## 第 52 步生成成本测量
 
 - Worker 可通过 `OPENAI_RESPONSES_BASE_URL` 和 `OPENAI_RESPONSES_API_KEY` 为素材理解、策划、生成和测试诊断配置独立的 Responses 网关。配置 `DASHSCOPE_API_KEY` 后，Worker 使用百炼的万相生图和千问转写。配置阿里云 RAM AccessKey 后，创意和附件、生成素材及发布审核使用阿里云内容安全。[Worker 配置](../apps/worker/src/generation-pipeline.ts) · [Compose](../compose.yaml)
 - 内容安全使用 `comment_detection_pro` 审核文本，使用 `baselineCheck` 审核图片。图片经服务签发的临时 OSS 凭据上传，返回的风险分级由 Worker 映射到现有审核决定。[内容安全适配器](../apps/worker/src/green-moderation.ts)
