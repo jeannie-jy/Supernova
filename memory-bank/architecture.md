@@ -111,3 +111,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 平台跳跃场景使用 Phaser Arcade Physics。规则提供地面、平台、终点和坠落线。键盘事件处理起跳和重开，场景关闭时移除监听器。[平台跳跃场景](../packages/game-runtime/src/platform-scene.ts) · [样本规则](../packages/game-runtime/samples/platformer.json)
 - 样本打包入口按模式生成不同版本。浏览器测试通过独立进程运行打包命令，再对生成的模块和素材运行操作验证。[打包入口](../packages/game-runtime/scripts/pack-sample.mjs) · [浏览器测试](../tests/e2e/collection-game.spec.ts)
+
+## 第 16 步版本产物写入
+
+- Worker 按作品与版本限定对象键，先写 bundle 和素材，最后写 manifest。条件写入避免覆盖，读回结果按大小与 SHA-256 核对。所有产物通过校验后登记数据库版本，重试复用已存在的相同版本。[对象存储与版本登记](../apps/worker/src/version-artifacts.ts)
+- 本地 CLI 从配置读取 MinIO 端点、桶和凭据。桶由环境预先创建，CLI 接受产物目录、尝试 ID 和版本号。[登记入口](../apps/worker/src/register-version.ts)
