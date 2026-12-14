@@ -14,7 +14,12 @@ export const governanceInput = z.object({
 
 export async function governanceQueues(closed: boolean) {
   return Promise.all([
-    db.select().from(gameReports).where(closed ? sql`${gameReports.closedAt} is not null` : isNull(gameReports.closedAt))
+    db.select({
+      id: gameReports.id, gameId: gameReports.gameId, versionId: gameReports.versionId, reason: gameReports.reason,
+      description: gameReports.description, closedAt: gameReports.closedAt, createdAt: gameReports.createdAt,
+      title: sql<string | null>`${games.publishedMetadata}->>'title'`,
+    }).from(gameReports).innerJoin(games, eq(gameReports.gameId, games.id))
+      .where(closed ? sql`${gameReports.closedAt} is not null` : isNull(gameReports.closedAt))
       .orderBy(desc(gameReports.createdAt)).limit(50),
     db.select().from(inputReviews).where(eq(inputReviews.decision, "needs_review")).orderBy(desc(inputReviews.createdAt)).limit(50),
     db.select().from(publicationRequests).where(or(eq(publicationRequests.status, "needs_review"),

@@ -295,3 +295,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 ## Bento Web 界面 · 创作和发布
 
 - 创作区在双列展示附带素材的输入和任务进度，任务日志保留重试和版本入口。「我的作品」提供作品及生成任务视图，保留作品、版本和任务之间的链接。发布表单由版本所有者预览已登记封面，并在表单校验失败后保留编辑内容。[创作](../apps/web/app/create/page.tsx) · [我的作品](../apps/web/app/my-games/page.tsx) · [封面授权](../apps/web/src/games/artifact-access.ts)
+
+## Bento Web 界面 · 治理
+
+- 管理员独立登录沿用原会话。治理页以指标卡片、队列切换及举报双栏组织既有操作，保留其他审核、成本及事件追踪入口。[治理](../apps/web/app/admin/page.tsx)
