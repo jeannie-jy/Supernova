@@ -12,6 +12,11 @@
 
 月支出估算使用样本全部已知费用除以成功任务数，再乘预计月成功生成次数。样本费用包含最终失败和各次重试。存在待核对调用时，脚本输出的已知金额仅为下限。
 
+## 模型与计价基线
+
+- 默认生图模型为 `gpt-image-2.6-flare`。OpenAI 的停用记录显示原默认模型 `gpt-image-1-mini` 已于 2026 年 12 月 1 日停用。[停用记录](https://developers.openai.com/api/docs/deprecations) · [生图模型费率](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare)
+- Compose 可覆盖文字、视觉、生图和转写模型。单次测算固定模型与费率版本。若切换模型，重新采样并记录对应费率。[API 价格](https://developers.openai.com/api/docs/pricing)
+
 ## 限额
 
 `GENERATION_DAILY_LIMIT` 管理账号每日提交数，`GENERATION_CONCURRENT_LIMIT` 管理账号在途任务数，`GENERATION_MODEL_CALL_LIMIT` 管理单次尝试的模型调用数。当前默认值分别是 10、2 和 120，可通过 Compose 环境覆盖。

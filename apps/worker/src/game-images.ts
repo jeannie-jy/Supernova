@@ -57,7 +57,7 @@ export function createGameImages(pool: Pool, store: ObjectStore, generate: Gener
 export function gameImagesStage(pool: Pool, client: OpenAI, store: ObjectStore) {
   return createGameImages(pool, store, async (request, signal) => {
     const response = await client.images.generate({
-      model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1-mini",
+      model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-flare",
       prompt: `Create one 2D game ${request.role} image. The following describes the artwork. ${request.description}`,
       size: "1024x1024",
       quality: "low",
