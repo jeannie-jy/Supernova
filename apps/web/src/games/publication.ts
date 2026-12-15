@@ -1,4 +1,4 @@
-import { publicationMetadata } from "@supernova/shared";
+import { customGamePlanSchema, publicationMetadata } from "@supernova/shared";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
@@ -24,12 +24,15 @@ export async function publicationForm(userId: string, gameId: string, versionId:
     .where(and(eq(publicationRequests.gameId, gameId), eq(publicationRequests.versionId, versionId)))
     .orderBy(desc(publicationRequests.publicationRevision), desc(publicationRequests.id)).limit(1);
   const plan = planned.safeParse(version.plan).data?.plan;
+  const customPlan = z.object({ plan: customGamePlanSchema }).safeParse(version.plan).data?.plan;
   const covers = coverOptions(version.resources);
   const values = publicationMetadata.safeParse(saved?.metadataSnapshot).data ?? {
-    title: plan?.title ?? "未命名作品",
-    description: plan?.premise ?? "",
-    tags: plan ? [plan.mode === "platformer" ? "平台跳跃" : "休闲"] : [],
-    instructions: plan?.mode === "platformer" ? "方向键移动，空格跳跃。" : "使用方向键移动。",
+    title: customPlan?.title ?? plan?.title ?? "未命名作品",
+    description: customPlan?.premise ?? plan?.premise ?? "",
+    tags: customPlan ? ["自定义玩法"] : plan ? [plan.mode === "platformer" ? "平台跳跃" : "休闲"] : [],
+    instructions: customPlan
+      ? customPlan.controls.map(({ key, action }) => `${key} · ${action}`).join("\n").slice(0, 500)
+      : plan?.mode === "platformer" ? "方向键移动，空格跳跃。" : "使用方向键移动。",
     coverAssetId: covers[0] ?? null,
     allowRemix: false,
   };
