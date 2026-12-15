@@ -387,3 +387,5 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - [自定义编译](../packages/game-runtime/scripts/build-custom.mjs) 接受宿主类型定义中的无运行时属性签名。[源码 Agent](../apps/worker/src/custom-game-generation.ts) 明确平台宿主类型和可断言的界面文本要求。
 - [策划节点](../apps/worker/src/custom-game-planning.ts) 要求每项验收可以从初始状态用普通按键到达。[测试节点](../apps/worker/src/custom-game-test.ts) 针对 Sol 使用低推理强度生成浏览器检查。
+
+- [试玩服务](../infra/game-check/server.mjs) 为整组自定义用例提供 30 秒外层时限。[源码 Agent](../apps/worker/src/custom-game-generation.ts) 指定 Phaser Canvas 和固定的逻辑尺寸，避免无头 Chromium 中 WebGL framebuffer 启动故障。
