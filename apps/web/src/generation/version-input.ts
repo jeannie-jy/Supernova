@@ -1,14 +1,15 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
+import { generationDraftInputSchema, generationSnapshotSchema } from "@supernova/shared";
 import type { z } from "zod";
 import { db } from "../db";
 import { games, gameVersions, generationAttempts, generationDrafts, generationTasks, uploads } from "../db/schema";
-import { generationInputSchema } from "./submit";
 
-export const versionInputSchema = generationInputSchema.omit({ idempotencyKey: true });
+export const versionInputSchema = generationDraftInputSchema;
 
 export async function versionInput(userId: string, gameId: string, versionId: string) {
   const [row] = await db.select({
     original: generationTasks.inputSnapshot, draft: generationDrafts.inputSnapshot,
+    mode: gameVersions.generationMode, protocolVersion: gameVersions.runtimeProtocolVersion,
   }).from(gameVersions)
     .innerJoin(games, eq(games.id, gameVersions.gameId))
     .innerJoin(generationAttempts, eq(generationAttempts.id, gameVersions.attemptId))
@@ -16,9 +17,9 @@ export async function versionInput(userId: string, gameId: string, versionId: st
     .leftJoin(generationDrafts, eq(generationDrafts.versionId, gameVersions.id))
     .where(and(eq(games.id, gameId), eq(gameVersions.id, versionId), eq(games.ownerId, userId), ne(games.visibility, "restricted")));
   if (!row) return undefined;
-  const original = versionInputSchema.safeParse(row.original).data;
+  const original = generationSnapshotSchema.safeParse(row.original).data;
+  if (!original || original.mode !== row.mode || original.protocolVersion !== row.protocolVersion) return undefined;
   const draft = versionInputSchema.safeParse(row.draft).data ?? original;
-  if (!original || !draft) return undefined;
   return { original, draft: await nameAttachments(userId, draft) };
 }
 
@@ -35,7 +36,7 @@ export async function taskInput(userId: string, taskId: string) {
     .from(generationTasks).innerJoin(games, eq(games.id, generationTasks.gameId))
     .where(and(eq(generationTasks.id, taskId), eq(generationTasks.submittedBy, userId),
       eq(games.ownerId, userId), ne(games.visibility, "restricted")));
-  const input = row && versionInputSchema.safeParse(row.input).data;
+  const input = row && generationSnapshotSchema.safeParse(row.input).data;
   return input ? { game: row.game, version: undefined, draft: await nameAttachments(userId, input) } : undefined;
 }
 

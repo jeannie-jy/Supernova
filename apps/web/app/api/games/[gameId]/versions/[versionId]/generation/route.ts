@@ -28,7 +28,8 @@ export async function POST(request: Request, context: { params: Promise<{ gameId
   }
   const source = await versionInput(user.id, gameId, versionId);
   if (!source) return Response.json({ error: "version_not_found" }, { status: 404 });
-  const result = await submitGeneration(user.id, { ...source.original, idempotencyKey: parsed.data.idempotencyKey }, gameId);
+  const { mode, idea, attachments } = source.original;
+  const result = await submitGeneration(user.id, { mode, idea, attachments, idempotencyKey: parsed.data.idempotencyKey }, gameId);
   const status = !result.error ? 202 :
     result.error === "custom_generation_unavailable" ? 403 :
     result.error === "daily_limit" || result.error === "concurrent_limit" ? 429 : 409;

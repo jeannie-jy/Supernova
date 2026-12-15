@@ -136,6 +136,7 @@ export default async function MyGamesPage({ searchParams }: {
               {versions.map((version) => (
                 <li key={version.id} className="stack">
                   <strong>版本 {version.number}</strong>
+                  <span className="badge">{version.generationMode === "custom" ? "自定义玩法" : "预设玩法"}</span>
                   <div className="meta"><time dateTime={version.createdAt.toISOString()}>{dateTime.format(version.createdAt)}</time>
                   {selected.visibility === "published" && selected.currentVersion === version.id && <> · 当前公开版本</>}
                   {version.status && Object.hasOwn(publicationLabels, version.status) &&
