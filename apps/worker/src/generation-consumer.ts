@@ -1,6 +1,7 @@
 import { PgBoss } from "pg-boss";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { Command } from "@langchain/langgraph";
+import { generationSnapshotSchema } from "@supernova/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { recordGenerationEvent } from "./generation-events.js";
@@ -43,13 +44,16 @@ export async function startGenerationConsumer(
           if (!renewed) controller.abort();
         }, () => controller.abort());
       }, 8_000);
-      const { rows: [timing] } = await pool.query<{ started_at: Date }>(
-        "select started_at from generation_attempts where id = $1", [attemptId],
+      const { rows: [attempt] } = await pool.query<{ started_at: Date; input_snapshot: unknown }>(
+        `select a.started_at, t.input_snapshot from generation_attempts a
+          join generation_tasks t on t.id = a.task_id where a.id = $1`, [attemptId],
       );
-      const remaining = maxAttemptMs - (Date.now() - timing.started_at.getTime());
+      const remaining = maxAttemptMs - (Date.now() - attempt.started_at.getTime());
       const deadline = AbortSignal.timeout(Math.max(1, remaining));
       try {
         if (remaining <= 0) throw new GenerationFailure("quota_exceeded");
+        const input = generationSnapshotSchema.safeParse(attempt.input_snapshot);
+        if (!input.success || input.data.protocolVersion !== 1) throw new GenerationFailure("unsupported_game");
         const graph = generationWorkflow(checkpointer, async (stage, id, signal, context) => {
           const started = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "started" },

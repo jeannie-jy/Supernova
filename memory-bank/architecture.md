@@ -280,6 +280,19 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - Worker 的默认生图模型为 `gpt-image-2.6-flare`。Compose 将文字、视觉、生图和转写的模型配置传给 Worker。[Compose 配置](../compose.yaml)
 - 计费账本支持分别按文本 token、音频 token 或供应商返回的音频时长核算转写调用。[模型计费](../apps/worker/src/model-budget.ts)
 
+## 自定义玩法 · 计划
+
+- [Create 表单](../apps/web/app/create/composer.tsx) 与任务提交服务将保存生成方式及多模态输入快照。作品与任务的旧记录按 v1 读取。
+- [Worker 工作流](../apps/worker/src/generation-workflow.ts) 将增加自定义代码生成、隔离构建和玩法验收节点，沿用素材处理、任务租约、检查点、修复及脱敏事件。
+- [产物契约](../packages/shared/src/game-contract.ts) 与 [播放器](../apps/web/src/games/player.tsx) 将支持 v2 自定义入口。版本目录继续保存公开分发所需的 manifest、bundle 和素材。源码与测试证据通过私有引用保存，发布检查绑定到版本。
+- [实施计划第 53–68 步](./implementation-plan.md#七自定义玩法) 定义迁移、隔离、成本与端到端验收。开发和验收完成后在本文件记录实际落地的文件及职责。
+
+## 第 53 步生成方式与协议
+
+- 共享输入 schema 为历史草稿和任务补上预设玩法默认值，任务快照校验方式与协议组合，Worker 在执行前读取快照协议。[生成输入](../packages/shared/src/generation-input.ts) · [队列消费者](../apps/worker/src/generation-consumer.ts)
+- Web 在提交和重试入口检查自定义开关与测试账号名单，提交时由服务端根据方式写入协议。[试用访问规则](../apps/web/src/generation/custom-access.ts) · [任务提交](../apps/web/src/generation/submit.ts)
+- 迁移为作品版本保存生成方式并约束协议组合。历史版本查询返回协议和方式，播放器比对授权协议与 manifest 协议。[版本迁移](../apps/web/drizzle/0022_generation-mode.sql) · [作品历史](../apps/web/src/games/owned-games.ts) · [播放授权](../apps/web/src/games/artifact-access.ts) · [播放器](../apps/web/src/games/player.tsx)
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

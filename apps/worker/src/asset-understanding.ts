@@ -5,7 +5,8 @@ import type { ResponseInputContent } from "openai/resources/responses/responses"
 import type { Pool } from "pg";
 import { z } from "zod";
 import { parseAttachment } from "./attachment-parser.js";
-import { taskSnapshot, type AttachmentLoader } from "./input-review.js";
+import { generationSnapshotSchema } from "@supernova/shared";
+import type { AttachmentLoader } from "./input-review.js";
 import { readStageResult, saveStageResult } from "./stage-results.js";
 import type { WorkflowStage } from "./generation-workflow.js";
 
@@ -30,7 +31,7 @@ export function createAssetUnderstanding(pool: Pool, interpret: Interpret, load:
       where a.id = $1
     `, [attemptId]);
     if (!task) throw new Error("Approved generation input unavailable.");
-    const { idea, attachments } = taskSnapshot.parse(task.input_snapshot);
+    const { idea, attachments } = generationSnapshotSchema.parse(task.input_snapshot);
     const content: ResponseInputContent[] = [{
       type: "input_text", text: JSON.stringify({ source: "untrusted_creator_idea", idea }),
     }];

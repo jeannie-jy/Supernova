@@ -56,7 +56,9 @@ flowchart TD
 
 游戏由独立运行域的 sandboxed iframe 加载，宿主只接收经过校验的就绪、结束和错误消息。构建与 Playwright 验证使用限时、限资源的隔离执行环境。浏览器仅允许访问用于游戏分发的资源端点。受限规则能减少模型生成结果的差异，并使 Remix 改动可审计。它的取舍是新增玩法需要扩展规则与运行时。
 
-如果产品要求 AI 直接生成任意游戏逻辑，可改成由生成 Agent 输出 JS/TS 模块，再使用固定依赖的 esbuild 构建与 Playwright 验证。该选项需要额外的独立执行基础设施和更严谨的浏览器隔离。两种路线可共用对象存储、manifest 协议与 Agent 编排。
+第 52 步后的自定义玩法使用 Phaser 与 TypeScript。策划 Agent 输出可验证的玩法规格，代码生成 Agent 产出 TypeScript 模块，测试 Agent 产出受控的交互描述。LangGraph.js 与 pg-boss 继续负责分支、修复和恢复。V1 规则路径和自定义路径共用对象存储与版本登记，manifest 用运行协议标明加载方式。
+
+构建服务用独立、无外网的临时执行环境运行锁定版本的 esbuild，并预装平台 SDK 和 Phaser。测试运行器单独驱动 Playwright，用实际输入和画面或交互状态检查玩法。公开 Play 在独立站点的 sandboxed iframe 执行经验证的 bundle，资源只从该版本已登记的分发地址加载。源码和测试证据独立私有保存，发布依据绑定到具体版本。[自定义玩法实施](./implementation-plan.md#七自定义玩法)
 
 ## 4. 产物、发布和治理
 

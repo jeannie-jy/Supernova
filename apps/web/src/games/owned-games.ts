@@ -57,6 +57,8 @@ export async function ownedVersions(userId: string, gameId: string) {
   return db.select({
     id: gameVersions.id,
     number: gameVersions.versionNo,
+    generationMode: gameVersions.generationMode,
+    protocolVersion: gameVersions.runtimeProtocolVersion,
     createdAt: gameVersions.createdAt,
     taskId: generationAttempts.taskId,
     status: sql<string | null>`(

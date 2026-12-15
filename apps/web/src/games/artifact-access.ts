@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { generationProtocolSchema } from "@supernova/shared";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -58,7 +59,7 @@ async function authorizedVersion(gameId: string, versionId?: string, viewer?: st
       ? eq(games.ownerId, viewer)
       : and(eq(games.visibility, "published"), eq(gameVersions.id, games.currentPublishedVersionId)),
   ));
-  return version;
+  return version && generationProtocolSchema.safeParse(version.protocolVersion).success ? version : undefined;
 }
 
 async function signObjects(keys: string[], expiresIn = lifetimeSeconds) {

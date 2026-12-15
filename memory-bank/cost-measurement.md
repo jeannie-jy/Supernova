@@ -58,3 +58,7 @@ OpenAI 审核可用。生图和转写 API 均返回 `429 credit_balance_exhauste
 `GENERATION_DAILY_LIMIT` 管理账号每日提交数，`GENERATION_CONCURRENT_LIMIT` 管理账号在途任务数，`GENERATION_MODEL_CALL_LIMIT` 管理单次尝试的模型调用数。当前默认值分别是 10、2 和 120，可通过 Compose 环境覆盖。
 
 使用临时 Compose 配置验收了三个限额。并发限额设为 1 时第二次提交返回 `429 concurrent_limit`。日限额设为 1 时再次提交返回 `429 daily_limit`。模型调用限额设为 1 时，已入队任务在第二次模型调用前以 `quota_exceeded` 结束。验收后恢复默认值。
+
+## 自定义玩法复测
+
+第 67–68 步按生成方式核对用量，补测自定义代码生成、玩法测试及修复循环。包含至少一个有声视频并使用 AI 生图的样本、一项最终失败和一次实际重试。使用相同的成功任务分母与分币种口径，并另外记录隔离构建和测试时长。第 52 步批准的预算作为试用基线，自定义玩法的试用量按复测成本决定。[实施计划](./implementation-plan.md#七自定义玩法)

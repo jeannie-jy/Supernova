@@ -14,6 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tas
   try {
     const result = await retryGeneration(user.id, id.data);
     const status = result.error === "task_not_found" ? 404 :
+      result.error === "custom_generation_unavailable" ? 403 :
       result.error === "concurrent_limit" ? 429 : result.error ? 409 : 202;
     return Response.json(result, { status });
   } catch {

@@ -1,16 +1,13 @@
 import { and, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { fromDrizzle, type PgBoss } from "pg-boss";
 import { z } from "zod";
+import { generationDraftInputSchema, generationSnapshotSchema, protocolForMode } from "@supernova/shared";
 import { db } from "../db";
 import { games, generationAttempts, generationTasks, moderationActions, uploads, users } from "../db/schema";
 import { createGenerationBoss, generationQueue } from "./queue";
+import { customGenerationAllowed } from "./custom-access";
 
-export const generationInputSchema = z.object({
-  idea: z.string().trim().min(1).max(4000),
-  attachments: z.array(z.object({
-    id: z.uuid(),
-    purpose: z.string().trim().max(250),
-  })).max(5).refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
+export const generationInputSchema = generationDraftInputSchema.extend({
   idempotencyKey: z.uuid(),
 });
 
@@ -23,11 +20,16 @@ export async function retryGeneration(userId: string, taskId: string, audit?: { 
   const boss = await getBoss();
   return db.transaction(async (tx) => {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
-    const [task] = await tx.select({ id: generationTasks.id }).from(generationTasks)
+    const [task] = await tx.select({ input: generationTasks.inputSnapshot }).from(generationTasks)
       .innerJoin(games, eq(games.id, generationTasks.gameId))
       .where(and(eq(generationTasks.id, taskId), eq(generationTasks.submittedBy, userId),
         eq(games.ownerId, userId), ne(games.visibility, "restricted")));
     if (!task) return { error: "task_not_found" } as const;
+    const snapshot = generationSnapshotSchema.safeParse(task.input);
+    if (!snapshot.success) return { error: "not_retryable" } as const;
+    if (snapshot.data.mode === "custom" && !customGenerationAllowed(userId)) {
+      return { error: "custom_generation_unavailable" } as const;
+    }
     const [latest] = await tx.select().from(generationAttempts).where(eq(generationAttempts.taskId, taskId))
       .orderBy(desc(generationAttempts.attemptNo)).limit(1).for("update");
     if (latest?.status === "pending" || latest?.status === "running") return { attemptId: latest.id };
@@ -77,8 +79,12 @@ export function getBoss() {
 export async function submitGeneration(
   userId: string, input: z.infer<typeof generationInputSchema>, gameId?: string,
 ) {
+  const { idempotencyKey, ...draft } = input;
+  if (draft.mode === "custom" && !customGenerationAllowed(userId)) {
+    return { error: "custom_generation_unavailable" } as const;
+  }
+  const snapshot = { ...draft, protocolVersion: protocolForMode(draft.mode) };
   const boss = await getBoss();
-  const { idempotencyKey, ...snapshot } = input;
   const { daily, concurrent } = generationLimits();
   const midnight = new Date();
   midnight.setUTCHours(0, 0, 0, 0);
@@ -96,7 +102,7 @@ export async function submitGeneration(
       eq(generationAttempts.taskId, generationTasks.id), eq(generationAttempts.attemptNo, 1),
     )).where(and(eq(generationTasks.submittedBy, userId), eq(generationTasks.idempotencyKey, idempotencyKey)));
     if (previous) {
-      const original = generationInputSchema.omit({ idempotencyKey: true }).safeParse(previous.input);
+      const original = generationSnapshotSchema.safeParse(previous.input);
       if (!original.success || JSON.stringify(original.data) !== JSON.stringify(snapshot) ||
           (gameId && previous.gameId !== gameId)) return { error: "idempotency_conflict" } as const;
       return { taskId: previous.taskId, gameId: previous.gameId, attemptId: previous.attemptId };

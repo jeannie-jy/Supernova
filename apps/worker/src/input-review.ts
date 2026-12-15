@@ -1,14 +1,9 @@
 import type OpenAI from "openai";
 import type { ModerationMultiModalInput } from "openai/resources/moderations";
 import type { Pool } from "pg";
-import { z } from "zod";
+import { generationSnapshotSchema } from "@supernova/shared";
 import { withTransaction } from "./generation-lease.js";
 import type { ReviewDecision, WorkflowStage } from "./generation-workflow.js";
-
-export const taskSnapshot = z.object({
-  idea: z.string().min(1).max(4000),
-  attachments: z.array(z.object({ id: z.uuid(), purpose: z.string().max(250) })).max(5),
-});
 
 export async function moderateInput(
   client: OpenAI,
@@ -44,7 +39,7 @@ export function createInputReview(pool: Pool, moderate: InputModerator, load: At
     `, [attemptId]);
     if (!task) throw new Error("Generation input unavailable.");
     if (task.decision) return task.decision;
-    const { idea, attachments } = taskSnapshot.parse(task.input_snapshot);
+    const { idea, attachments } = generationSnapshotSchema.parse(task.input_snapshot);
     let decision = await moderate([
       { type: "text", text: [idea, ...attachments.map(({ purpose }) => purpose)].join("\n") },
     ], signal);

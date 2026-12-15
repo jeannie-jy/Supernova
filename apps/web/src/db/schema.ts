@@ -126,6 +126,7 @@ export const gameVersions = pgTable("game_versions", {
   manifestObjectKey: text("manifest_object_key").notNull(),
   manifestSha256: text("manifest_sha256").notNull(),
   resourceIndex: jsonb("resource_index").notNull(),
+  generationMode: text("generation_mode", { enum: ["preset", "custom"] }).notNull().default("preset"),
   runtimeProtocolVersion: integer("runtime_protocol_version").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -134,6 +135,10 @@ export const gameVersions = pgTable("game_versions", {
   unique("game_versions_attempt_unique").on(table.attemptId),
   check("game_versions_version_no_positive", sql`${table.versionNo} > 0`),
   check("game_versions_protocol_version_positive", sql`${table.runtimeProtocolVersion} > 0`),
+  check("game_versions_mode_matches_protocol", sql`
+    (${table.generationMode} = 'preset' and ${table.runtimeProtocolVersion} = 1)
+    or (${table.generationMode} = 'custom' and ${table.runtimeProtocolVersion} = 2)
+  `),
   check("game_versions_manifest_sha256_format", sql`${table.manifestSha256} ~ '^[0-9a-f]{64}$'`),
 ]);
 

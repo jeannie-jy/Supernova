@@ -21,3 +21,7 @@ export {
   type GameRules,
 } from "./game-contract.js";
 export { publicationMetadata } from "./publication.js";
+export {
+  generationDraftInputSchema, generationModeSchema, generationProtocolSchema, generationSnapshotSchema,
+  protocolForMode, type GenerationMode,
+} from "./generation-input.js";

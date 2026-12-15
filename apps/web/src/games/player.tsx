@@ -129,7 +129,8 @@ export function GamePlayer({
 
       const manifest = manifestSchema.parse(JSON.parse(new TextDecoder().decode(bytes)));
       if (manifest.gameId !== gameId || manifest.gameId !== access.gameId ||
-          manifest.versionId !== access.versionId || (versionId && manifest.versionId !== versionId)) {
+          manifest.versionId !== access.versionId || manifest.runtime.protocolVersion !== access.protocolVersion ||
+          (versionId && manifest.versionId !== versionId)) {
         throw new Error("Manifest version does not match the authorization.");
       }
       stage = "resources";
