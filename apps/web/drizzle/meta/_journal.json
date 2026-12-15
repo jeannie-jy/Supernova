@@ -162,6 +162,13 @@
       "when": 1797302613242,
       "tag": "0022_generation-mode",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797305617540,
+      "tag": "0023_custom-version-verification",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { buildGeneratedGame } from "./game-build.js";
+import { buildGeneratedGame, packVerifiedCustomGame } from "./game-build.js";
 import { recordGenerationEvent } from "./generation-events.js";
 import { withTransaction } from "./generation-lease.js";
 import type { WorkflowStage } from "./generation-workflow.js";
@@ -16,14 +16,18 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
   return async (stage, attemptId, signal, leaseGeneration, context) => {
     if (stage !== "register_version") return;
     const revision = context?.revision ?? 0;
-    const test = await readStageResult(pool, attemptId, "test_game", approved, revision);
-    if (!test?.result.passed) throw new Error("Game verification is required.");
+    const custom = context?.protocolVersion === 2;
+    if (!custom) {
+      const test = await readStageResult(pool, attemptId, "test_game", approved, revision);
+      if (!test?.result.passed) throw new Error("Game verification is required.");
+    }
     const { rows: [existing] } = await pool.query("select id from game_versions where attempt_id = $1", [attemptId]);
     if (existing) return;
 
     const directory = await mkdtemp(join(tmpdir(), "supernova-version-"));
     try {
-      const candidate = await buildGeneratedGame(pool, store, attemptId, directory, revision);
+      const pack = custom ? packVerifiedCustomGame : buildGeneratedGame;
+      const candidate = await pack(pool, store, attemptId, directory, revision);
       const { manifest, manifestHash, manifestObjectKey } = await uploadVersion(directory, store, candidate.gameId);
       signal?.throwIfAborted();
       await withTransaction(pool, async (tx) => {
@@ -38,13 +42,15 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
         await tx.query(`
           insert into game_versions (
             id, game_id, attempt_id, version_no, manifest_object_key, manifest_sha256,
-            resource_index, runtime_protocol_version
+            resource_index, runtime_protocol_version, generation_mode, verification
           )
-          select $1, $2, $1, coalesce(max(version_no), 0) + 1, $3, $4, $5, $6
+          select $1, $2, $1, coalesce(max(version_no), 0) + 1, $3, $4, $5, $6, $7, $8
           from game_versions where game_id = $2
         `, [
           attemptId, manifest.gameId, manifestObjectKey, manifestHash,
           JSON.stringify([manifest.entry, ...manifest.assets]), manifest.runtime.protocolVersion,
+          custom ? "custom" : "preset",
+          custom ? JSON.stringify({ revision, manifestSha256: manifestHash, bundleSha256: manifest.entry.sha256 }) : null,
         ]);
         const recorded = await recordGenerationEvent(tx, attemptId, leaseGeneration, { stage, kind: "completed" });
         if (!recorded) throw new Error("Generation lease expired.");

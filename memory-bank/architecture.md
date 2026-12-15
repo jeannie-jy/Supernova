@@ -332,6 +332,10 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - [构建节点](../apps/worker/src/custom-game-build.ts) 在指定修订下记录编译诊断或私有 bundle 摘要。[测试节点](../apps/worker/src/custom-game-test.ts) 复用已记录结果并输出有界修复反馈。[编排](../apps/worker/src/generation-workflow.ts) 从已保存的检查点恢复，并在修复时进入下一修订。
 
+## 第 62 步登记自定义版本
+
+- [产物打包](../apps/worker/src/game-build.ts) 只将通过验收且摘要相符的 v2 bundle 与获准素材打包。[版本登记](../apps/worker/src/finalize-game.ts) 复用对象校验与租约，事务登记模式、协议、修订和摘要。[验收字段迁移](../apps/web/drizzle/0023_custom-version-verification.sql) 为版本保存证据引用。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

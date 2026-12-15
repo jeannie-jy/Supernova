@@ -95,7 +95,6 @@ export async function startGenerationPipeline(pool: Pool) {
       if (stage === "generate_game") return customGenerate(stage, id, signal, leaseGeneration, context);
       if (stage === "build_game") return customBuild(stage, id, signal, leaseGeneration, context);
       if (stage === "test_game") return customTest(stage, id, signal, leaseGeneration, context);
-      if (stage === "register_version") throw new GenerationFailure("temporarily_unavailable");
     }
     if (stage !== "queued" && stage !== "build_game") {
       return handlers[stage](stage, id, signal, leaseGeneration, context);

@@ -16,7 +16,7 @@ const verification = z.object({
   reason: z.enum(["ended_at_start", "custom_expectation_failed", "browser_test_failed", "load"]).nullable(),
   ruleId: z.string().max(40).optional(),
 });
-const savedVerification = z.object({
+export const savedCustomVerification = z.object({
   result: verification.optional(),
   feedback: z.string().max(400).optional(),
   bundleSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -31,13 +31,13 @@ export function customGameTestStage(pool: Pool, store: ObjectStore, client: Open
   return async (stage, attemptId, signal, leaseGeneration, context) => {
     if (stage !== "test_game") return;
     const revision = context?.revision ?? 0;
-    const saved = await readStageResult(pool, attemptId, stage, savedVerification, revision);
+    const saved = await readStageResult(pool, attemptId, stage, savedCustomVerification, revision);
     if (saved) {
       if (saved.feedback && revision < 2) return { feedback: saved.feedback };
       if (!saved.result?.passed) throw new GenerationFailure("invalid_artifact");
       return;
     }
-    const complete = async (record: z.infer<typeof savedVerification>) => {
+    const complete = async (record: z.infer<typeof savedCustomVerification>) => {
       await saveStageResult(pool, attemptId, leaseGeneration, stage, record, revision);
       if (record.feedback && revision < 2) return { feedback: record.feedback };
       if (!record.result?.passed) throw new GenerationFailure("invalid_artifact");

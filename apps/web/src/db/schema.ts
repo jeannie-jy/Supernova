@@ -127,6 +127,7 @@ export const gameVersions = pgTable("game_versions", {
   manifestSha256: text("manifest_sha256").notNull(),
   resourceIndex: jsonb("resource_index").notNull(),
   generationMode: text("generation_mode", { enum: ["preset", "custom"] }).notNull().default("preset"),
+  verification: jsonb("verification"),
   runtimeProtocolVersion: integer("runtime_protocol_version").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

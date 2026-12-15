@@ -1,0 +1,1 @@
+ALTER TABLE "game_versions" ADD COLUMN "verification" jsonb;
