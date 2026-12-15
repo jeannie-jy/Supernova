@@ -395,3 +395,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [Compose](../compose.yaml) 为两个隔离服务启用 init 以回收子进程。[玩法验收节点](../apps/worker/src/custom-game-test.ts) 在缺少规则覆盖、声明外按键或胜负重开断言时让测试 Agent 修正一次用例，再决定是否返修候选。
 
 - 本地验收覆盖真实多模态生成、v2 发布及双钥匙派生。发布后通过 [产物授权](../apps/web/src/games/artifact-access.ts) 读取当前版本的独立资源。关闭 [自定义入口](../apps/web/src/generation/custom-access.ts) 只限制创建与重试，公开 Play 继续按作品版本授权。开关、日额度及实测费用见 [成本测量](./cost-measurement.md)。
+
+## 像素风横版样板 · 最后的信标
+
+- 新打包的预设横版游戏使用独立的世界尺寸和画布视口。Phaser 按容器等比缩放，镜头在世界边界内跟随角色，背景以较慢速度横移。运行帧清除默认页边距。已登记版本按各自的不可变游戏包加载。[运行时](../packages/game-runtime/src/runtime.ts) · [横版场景](../packages/game-runtime/src/platform-scene.ts) · [运行帧](../infra/runtime/public/runner.html)
+- 《最后的信标》样板提供两个缺口、像素角色动作、守卫、星核和信标门控。样板通过预设打包和私有版本登记链路试玩。生成器继续按原有策划范围产出预设玩法。[样板规则](../packages/game-runtime/samples/beacon.json) · [浏览器验收](../tests/e2e/collection-game.spec.ts)

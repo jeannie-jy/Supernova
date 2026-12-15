@@ -13,18 +13,22 @@ const samples = {
     gameId: "20000000-0000-4000-8000-000000000002",
     versionId: "50000000-0000-4000-8000-000000000002",
   },
+  beacon: {
+    gameId: "20000000-0000-4000-8000-000000000003",
+    versionId: "50000000-0000-4000-8000-000000000003",
+  },
 };
 
-export async function packSample(output, sample = "collection") {
+export async function packSample(output, sample = "collection", edition = samples[sample]) {
   if (!Object.hasOwn(samples, sample)) throw new Error("Unknown game sample.");
   const rules = JSON.parse(await readFile(join(packageRoot, "samples", sample + ".json"), "utf8"));
-  const bytes = await readFile(join(packageRoot, "samples/coin.png"));
-  return packGame(output, { ...samples[sample], rules, images: [{ id: "coin", bytes }] });
+  const id = sample === "beacon" ? "beacon-sky" : "coin";
+  const bytes = await readFile(join(packageRoot, "samples", id + ".png"));
+  return packGame(output, { ...edition, rules, images: [{ id, bytes }] });
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const sample = args[0] === "--platformer" ? "platformer" : "collection";
-  if (sample === "platformer") args.shift();
+  const sample = args[0]?.startsWith("--") ? args.shift().slice(2) : "collection";
   const output = resolve(args[0] ?? join(packageRoot, "dist", sample));
   await packSample(output, sample);
   console.log(output);

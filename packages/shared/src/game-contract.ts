@@ -83,6 +83,7 @@ export const gameRulesSchema = z.discriminatedUnion("mode", [
     platforms: z.array(rectangle).max(100),
     fallBelow: z.number().positive().max(16_384),
     goal: rectangle.extend({ assetId: assetId.optional() }),
+    guardian: position.extend({ health: z.int().min(1).max(10) }).optional(),
   }),
 ]);
 

@@ -9,14 +9,15 @@ import { fileURLToPath } from "node:url";
 let server: Server;
 let url: string;
 let platformUrl: string;
+let beaconUrl: string;
 
 test.beforeAll(async () => {
   const directory = await mkdtemp(join(tmpdir(), "supernova-collection-"));
   const pack = fileURLToPath(new URL("../../packages/game-runtime/scripts/pack-sample.mjs", import.meta.url));
   const files = new Map();
-  for (const name of ["collection", "platformer"]) {
+  for (const name of ["collection", "platformer", "beacon"]) {
     const output = join(directory, name);
-    const args = name === "platformer" ? ["--platformer", output] : [output];
+    const args = name === "collection" ? [output] : [`--${name}`, output];
     execFileSync(process.execPath, [pack, ...args]);
     const manifest = JSON.parse(await readFile(join(output, "manifest.json"), "utf8"));
     for (const asset of [manifest.entry, ...manifest.assets]) {
@@ -24,10 +25,13 @@ test.beforeAll(async () => {
     }
   }
   const html = (name: string) => `<!doctype html>
+<style>body { margin: 0 } #game { width: 100%; height: 75vh }</style>
 <div id="game"></div><output id="score"></output><output id="result"></output>
 <script type="module">
   import { start } from ${JSON.stringify(`/${name}/bundle/index.mjs`)};
-  start(document.querySelector("#game"), { coin: "${`/${name}/assets/coin.png`}" }, {
+  globalThis.sampleGame = start(document.querySelector("#game"), {
+    ${name === "beacon" ? '"beacon-sky": "/beacon/assets/beacon-sky.png"' : `coin: "/${name}/assets/coin.png"`}
+  }, {
     ready: () => {
       document.body.dataset.ready = "true";
       document.querySelector("#result").textContent = "";
@@ -37,7 +41,7 @@ test.beforeAll(async () => {
   });
 </script>`;
   server = createServer(async (request, response) => {
-    if (request.url === "/collection" || request.url === "/platformer") {
+    if (request.url === "/collection" || request.url === "/platformer" || request.url === "/beacon") {
       response.writeHead(200, { "Content-Type": "text/html" }).end(html(request.url.slice(1)));
       return;
     }
@@ -54,6 +58,52 @@ test.beforeAll(async () => {
   const origin = `http://127.0.0.1:${address.port}`;
   url = origin + "/collection";
   platformUrl = origin + "/platformer";
+  beaconUrl = origin + "/beacon";
+});
+
+test("follows the player over gaps and requires the guardian core to finish", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 520 });
+  await page.goto(beaconUrl);
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
+  const scene = () => page.evaluate(() => {
+    const game = (globalThis as typeof globalThis & { sampleGame: {
+      scene: { getAt(index: number): { player: { x: number; y: number }; enemyHealth: number; hasCore: boolean;
+        backdrop: { tilePositionX: number }; cameras: { main: { scrollX: number } } } };
+    } }).sampleGame.scene.getAt(0);
+    return { x: game.player.x, y: game.player.y, cameraX: game.cameras.main.scrollX,
+      backgroundX: game.backdrop.tilePositionX, enemyHealth: game.enemyHealth, hasCore: game.hasCore };
+  });
+  const approach = async (x: number) => {
+    await expect.poll(async () => (await scene()).x, { intervals: [18, 25] }).toBeGreaterThan(x);
+  };
+  await expect.poll(async () => (await scene()).y).toBeCloseTo(204, 0);
+  await page.keyboard.down("ArrowRight");
+  await approach(213);
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await scene()).y, { intervals: [25] }).toBeLessThan(185);
+  await approach(477);
+  await expect.poll(async () => (await scene()).cameraX).toBeGreaterThan(100);
+  const moving = await scene();
+  expect(moving.backgroundX).toBeGreaterThan(0);
+  expect(moving.backgroundX).toBeLessThan(moving.cameraX);
+  await page.keyboard.press("Space");
+  await approach(769);
+  await page.keyboard.up("ArrowRight");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
+  await expect(page.locator("#result")).toBeEmpty();
+  for (const health of [2, 1, 0]) {
+    await expect.poll(async () => {
+      await page.keyboard.press("j");
+      return (await scene()).enemyHealth;
+    }, { intervals: [310] }).toBe(health);
+  }
+  await page.keyboard.down("ArrowRight");
+  await expect.poll(async () => (await scene()).hasCore).toBe(true);
+  await expect(page.locator("#result")).toHaveText("won");
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.press("r");
+  await expect(page.locator("#result")).toBeEmpty();
+  await expect.poll(async () => (await scene()).hasCore).toBe(false);
 });
 
 test.afterAll(async () => {

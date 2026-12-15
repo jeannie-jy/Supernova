@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "platformer",
+  "world": { "width": 1100, "height": 270 },
+  "player": { "x": 52, "y": 198, "speed": 156 },
+  "backgroundAssetId": "beacon-sky",
+  "gravity": 700,
+  "jumpSpeed": 290,
+  "ground": { "x": 0, "y": 216, "width": 245, "height": 54 },
+  "platforms": [
+    { "x": 301, "y": 208, "width": 219, "height": 62 },
+    { "x": 580, "y": 216, "width": 520, "height": 54 }
+  ],
+  "fallBelow": 304,
+  "guardian": { "x": 807, "y": 203, "health": 3 },
+  "goal": { "x": 1002, "y": 174, "width": 32, "height": 42 }
+}

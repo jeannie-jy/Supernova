@@ -52,8 +52,9 @@ function validate(plan: Plan, { rules, images }: GeneratedGame): string | undefi
         rules.hazards.length === 0 || rules.timeLimitSeconds !== undefined)) {
       return "Preserve the planned survival duration and include a hazard without a competing time limit.";
     }
-  } else if (!references(rules.goal.assetId, "item")) {
-    return "The goal image must match an item request.";
+  } else {
+    if (rules.guardian) return "Use only the planned platformer mechanics. Omit guardian.";
+    if (!references(rules.goal.assetId, "item")) return "The goal image must match an item request.";
   }
   if (requested.size !== used.size) return "Every image request must be referenced by the rules.";
 }

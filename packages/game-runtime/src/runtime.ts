@@ -23,8 +23,12 @@ export function mountGame(
   return new Phaser.Game({
     type: Phaser.CANVAS,
     parent,
-    width: rules.world.width,
-    height: rules.world.height,
+    width: rules.mode === "platformer" ? Math.min(480, rules.world.width) : rules.world.width,
+    height: rules.mode === "platformer" ? Math.min(270, rules.world.height) : rules.world.height,
+    ...(rules.mode === "platformer" && {
+      pixelArt: true,
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    }),
     backgroundColor: "#17243a",
     physics: {
       default: "arcade",
