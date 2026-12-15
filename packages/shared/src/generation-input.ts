@@ -4,7 +4,7 @@ export const generationModeSchema = z.enum(["preset", "custom"]);
 export const generationProtocolSchema = z.union([z.literal(1), z.literal(2)]);
 export type GenerationMode = z.infer<typeof generationModeSchema>;
 
-export function protocolForMode(mode: GenerationMode) {
+export function protocolForMode(mode: GenerationMode): 1 | 2 {
   return mode === "custom" ? 2 : 1;
 }
 

@@ -12,6 +12,10 @@ type PollResult = {
     failureCode: keyof typeof generationErrors | null; gameId: string; versionId: string | null;
     inputReview: "allowed" | "rejected" | "needs_review" | null;
     title: string | null; versionNumber: number | null;
+    planSummary?: {
+      title: string; premise: string; unsupportedReason: string | null;
+      winCondition: string | null; loseCondition: string | null;
+    } | null;
   };
   events: {
     seq: number; stage: keyof typeof generationStages; kind: keyof typeof generationEventLabels;
@@ -83,6 +87,12 @@ export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () =>
           }
             {attempt.stage && <> · {generationStages[attempt.stage]}</>}
           </p>
+          {attempt.planSummary && <div className="stack">
+            <h3>{attempt.planSummary.title}</h3>
+            <p>{attempt.planSummary.unsupportedReason ?? attempt.planSummary.premise}</p>
+            {attempt.planSummary.winCondition && <p>胜利条件 · {attempt.planSummary.winCondition}</p>}
+            {attempt.planSummary.loseCondition && <p>失败条件 · {attempt.planSummary.loseCondition}</p>}
+          </div>}
           {attempt.status === "failed" && <p className="notice notice-error">{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}
           <div className="actions">
           {attempt.status === "failed" && (attempt.failureCode === "temporarily_unavailable" || attempt.failureCode === "internal_error") && (

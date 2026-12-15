@@ -4,11 +4,13 @@ import type { Pool } from "pg";
 import { PgBoss } from "pg-boss";
 import { attachmentLoader, assetUnderstandingStage } from "./asset-understanding.js";
 import { dashscopeMedia } from "./dashscope-media.js";
+import { customGamePlanningStage } from "./custom-game-planning.js";
 import { finalizeGameStage } from "./finalize-game.js";
 import { gameGenerationStage } from "./game-generation.js";
 import { gameImagesStage } from "./game-images.js";
 import { gamePlanningStage } from "./game-planning.js";
 import { gameTestStage } from "./game-test.js";
+import { GenerationFailure } from "./generation-failure.js";
 import { greenModerator } from "./green-moderation.js";
 import { startGenerationConsumer } from "./generation-consumer.js";
 import { createInputReview, moderateInput, type InputModerator } from "./input-review.js";
@@ -64,6 +66,7 @@ export async function startGenerationPipeline(pool: Pool) {
     test_game: gameTestStage(pool, store, responses, GAME_CHECK_URL),
     register_version: finalizeGameStage(pool, store),
   };
+  const customPlan = customGamePlanningStage(pool, responses);
   const boss = new PgBoss({
     host: process.env.DATABASE_HOST,
     database: process.env.POSTGRES_DB,
@@ -73,9 +76,15 @@ export async function startGenerationPipeline(pool: Pool) {
     schedule: false,
   });
   boss.on("error", () => console.error("Generation queue connection error."));
-  await startGenerationConsumer(pool, boss, (stage, id, signal, leaseGeneration, context) =>
-    stage === "queued" || stage === "build_game" ? Promise.resolve() :
-      handlers[stage](stage, id, signal, leaseGeneration, context), { requireVersion: true });
+  await startGenerationConsumer(pool, boss, async (stage, id, signal, leaseGeneration, context) => {
+    if (context?.protocolVersion === 2) {
+      if (stage === "plan_game") return customPlan(stage, id, signal, leaseGeneration, context);
+      if (stage === "generate_game") throw new GenerationFailure("temporarily_unavailable");
+    }
+    if (stage !== "queued" && stage !== "build_game") {
+      return handlers[stage](stage, id, signal, leaseGeneration, context);
+    }
+  }, { requireVersion: true });
   const publicationReviewer = openai.withOptions({ fetch: globalThis.fetch });
   await startPublicationConsumer(pool, boss, store, green ?? ((input, signal) => moderateInput(publicationReviewer, input, signal)));
 }

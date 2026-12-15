@@ -12,7 +12,7 @@ const workflowState = Annotation.Root({
 
 export type ReviewDecision = "allowed" | "rejected" | "needs_review";
 export type Repair = { feedback: string };
-export type StageContext = { revision: number; feedback?: string };
+export type StageContext = { revision: number; feedback?: string; protocolVersion?: 1 | 2 };
 
 export type WorkflowStage = (
   stage: GenerationStage,

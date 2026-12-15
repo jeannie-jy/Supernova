@@ -53,7 +53,7 @@ export async function startGenerationConsumer(
       try {
         if (remaining <= 0) throw new GenerationFailure("quota_exceeded");
         const input = generationSnapshotSchema.safeParse(attempt.input_snapshot);
-        if (!input.success || input.data.protocolVersion !== 1) throw new GenerationFailure("unsupported_game");
+        if (!input.success) throw new GenerationFailure("invalid_input");
         const graph = generationWorkflow(checkpointer, async (stage, id, signal, context) => {
           const started = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "started" },
@@ -62,7 +62,7 @@ export async function startGenerationConsumer(
           let decision;
           try {
             decision = await modelContext.run({ attemptId: id, leaseGeneration: claim.lease_generation, stage },
-              () => execute(stage, id, signal, claim.lease_generation, context));
+              () => execute(stage, id, signal, claim.lease_generation, { ...context, protocolVersion: input.data.protocolVersion }));
           } catch (error) {
             if (error instanceof GenerationFailure) {
               await withTransaction(pool, (tx) => recordGenerationEvent(

@@ -298,6 +298,11 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [Create 页面](../apps/web/app/create/page.tsx) 按当前账号下发入口可见性，[聊天输入](../apps/web/app/create/composer.tsx) 将生成方式与创意和附件引用一起提交。模式切换计入提交去重，附件继续通过私有上传确认。
 - [输入恢复](../apps/web/src/generation/version-input.ts) 为任务和草稿恢复模式及附件名称，[历史查询](../apps/web/src/generation/history.ts) 校验冻结快照，[我的作品](../apps/web/app/my-games/page.tsx) 展示任务的生成方式。
 
+## 第 55 步自定义玩法策划
+
+- [玩法规格](../packages/shared/src/custom-game-plan.ts) 校验操作、状态转换、胜负条件、素材引用和验收关联。[自定义策划节点](../apps/worker/src/custom-game-planning.ts) 使用素材理解结果生成规格，在当前尝试的检查点内保存。
+- [Worker 分发](../apps/worker/src/generation-pipeline.ts) 根据持久化输入协议选择策划节点。[任务进度服务](../apps/web/src/generation/progress.ts) 从规格提取摘要，由 [Create 进度面板](../apps/web/app/create/task-progress.tsx) 展示。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

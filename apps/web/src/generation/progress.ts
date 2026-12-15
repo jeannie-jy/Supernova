@@ -1,4 +1,4 @@
-import { generationErrors, generationEventLabels, generationStages } from "@supernova/shared";
+import { customGamePlanSchema, generationErrors, generationEventLabels, generationStages } from "@supernova/shared";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
@@ -50,10 +50,15 @@ export async function generationProgress(userId: string, taskId: string, cursor?
     }));
     const { publicMetadata, plan, ...details } = attempt;
     const title = z.object({ title: z.string().trim().min(1) });
+    const custom = z.object({ plan: customGamePlanSchema }).safeParse(plan).data?.plan;
     return {
       attempt: {
         ...details,
         title: z.object({ plan: title }).safeParse(plan).data?.plan.title ?? title.safeParse(publicMetadata).data?.title ?? null,
+        planSummary: custom ? {
+          title: custom.title, premise: custom.premise, unsupportedReason: custom.unsupportedReason,
+          winCondition: custom.winCondition, loseCondition: custom.loseCondition,
+        } : null,
         stage: attempt.stage && Object.hasOwn(generationStages, attempt.stage) ? attempt.stage : null,
         failureCode: safeFailureCode(attempt.failureCode),
       },
