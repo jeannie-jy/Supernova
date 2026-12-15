@@ -7,6 +7,7 @@ import { dashscopeMedia } from "./dashscope-media.js";
 import { customGamePlanningStage } from "./custom-game-planning.js";
 import { customGameGenerationStage, customGameMaterials } from "./custom-game-generation.js";
 import { customGameTestStage } from "./custom-game-test.js";
+import { customGameBuildStage } from "./custom-game-build.js";
 import { finalizeGameStage } from "./finalize-game.js";
 import { gameGenerationStage, generatedGame } from "./game-generation.js";
 import { gameImagesStage } from "./game-images.js";
@@ -76,8 +77,9 @@ export async function startGenerationPipeline(pool: Pool) {
   };
   const customPlan = customGamePlanningStage(pool, responses);
   const customGenerate = customGameGenerationStage(pool, responses, store);
-  const customTest = customGameTestStage(pool, store, responses, GAME_CHECK_URL,
+  const customBuild = customGameBuildStage(pool, store,
     process.env.CUSTOM_BUILD_URL ?? "http://custom-build:3004/compile");
+  const customTest = customGameTestStage(pool, store, responses, GAME_CHECK_URL);
   const boss = new PgBoss({
     host: process.env.DATABASE_HOST,
     database: process.env.POSTGRES_DB,
@@ -91,6 +93,7 @@ export async function startGenerationPipeline(pool: Pool) {
     if (context?.protocolVersion === 2) {
       if (stage === "plan_game") return customPlan(stage, id, signal, leaseGeneration, context);
       if (stage === "generate_game") return customGenerate(stage, id, signal, leaseGeneration, context);
+      if (stage === "build_game") return customBuild(stage, id, signal, leaseGeneration, context);
       if (stage === "test_game") return customTest(stage, id, signal, leaseGeneration, context);
       if (stage === "register_version") throw new GenerationFailure("temporarily_unavailable");
     }

@@ -328,6 +328,10 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [测试描述](../packages/shared/src/custom-game-checks.ts) 限制输入动作、次数及可观察条件。[测试节点](../apps/worker/src/custom-game-test.ts) 将规格与源码交给测试 Agent 并检查规则覆盖，浏览器读取已审核资源。
 - [试玩执行器](../infra/game-check/custom-browser.mjs) 以真实键盘输入执行受控步骤，检查游戏容器里可见的文字与运行结果。每个测试用例及重开从新的运行帧开始。
 
+## 第 61 步修复与恢复
+
+- [构建节点](../apps/worker/src/custom-game-build.ts) 在指定修订下记录编译诊断或私有 bundle 摘要。[测试节点](../apps/worker/src/custom-game-test.ts) 复用已记录结果并输出有界修复反馈。[编排](../apps/worker/src/generation-workflow.ts) 从已保存的检查点恢复，并在修复时进入下一修订。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)
