@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const { targetGameId, ...input } = parsed.data;
   try {
     const result = await startGameplayAnalysis(await getBoss(), user.id, targetGameId, input);
-    const status = "id" in result ? 202 : result.error === "game_unavailable" ? 404 : 422;
+    const status = "id" in result ? 202 : result.error === "game_unavailable" ? 404 : result.error === "analysis_limit" ? 429 : 422;
     return Response.json(result, { status, headers });
   } catch {
     return Response.json({ error: "queue_unavailable" }, { status: 503, headers });

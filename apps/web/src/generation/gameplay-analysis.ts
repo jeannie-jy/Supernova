@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { fromDrizzle, type PgBoss } from "pg-boss";
 import {
   gameplayAnalysisQueue, gameplayInputSchema, gameplaySpecSchema,
-  matchGameplayPreset, presetCapabilityVersion, validateGameplaySources,
+  matchGameplayPreset, positiveLimit, presetCapabilityVersion, validateGameplaySources,
 } from "@supernova/shared";
 import { z } from "zod";
 import { db } from "../db";
@@ -56,6 +56,10 @@ export async function startGameplayAnalysis(
     }
     const binding = await bindGameplayInput(tx, userId, input);
     if (!binding) return { error: "invalid_attachments" } as const;
+    await tx.update(gameplayAnalyses).set({ status: "failed", runId: null }).where(and(
+      eq(gameplayAnalyses.userId, userId), eq(gameplayAnalyses.status, "pending"),
+      sql`coalesce(${gameplayAnalyses.reviewedAt}, ${gameplayAnalyses.createdAt}) < now() - interval '20 minutes'`,
+    ));
     const [existing] = await tx.select({ id: gameplayAnalyses.id }).from(gameplayAnalyses).where(and(
       eq(gameplayAnalyses.userId, userId), eq(gameplayAnalyses.inputDigest, binding.digest),
       eq(gameplayAnalyses.capabilityVersion, presetCapabilityVersion),
@@ -63,6 +67,15 @@ export async function startGameplayAnalysis(
       sql`${gameplayAnalyses.taskId} is null`, ne(gameplayAnalyses.status, "failed"),
     )).limit(1);
     if (existing) return existing;
+    const [usage] = await tx.select({
+      recent: count(sql`case when ${gameplayAnalyses.createdAt} >= now() - interval '1 hour' then 1 end`),
+      active: count(sql`case when ${gameplayAnalyses.status} = 'pending' then 1 end`),
+    }).from(gameplayAnalyses).where(and(eq(gameplayAnalyses.userId, userId),
+      sql`(${gte(gameplayAnalyses.createdAt, new Date(Date.now() - 3_600_000))} or ${gameplayAnalyses.status} = 'pending')`));
+    if (usage.recent >= positiveLimit(process.env.GAMEPLAY_ANALYSIS_HOURLY_LIMIT, 8) ||
+        usage.active >= positiveLimit(process.env.GAMEPLAY_ANALYSIS_CONCURRENT_LIMIT, 2)) {
+      return { error: "analysis_limit" } as const;
+    }
     const [analysis] = await tx.insert(gameplayAnalyses).values({
       userId, targetGameId, input, attachments: binding.attachments, inputDigest: binding.digest,
       capabilityVersion: presetCapabilityVersion,
@@ -81,7 +94,8 @@ export async function getGameplayAnalysis(userId: string, id: string) {
     .where(and(eq(uploads.userId, userId), eq(uploads.status, "ready"), inArray(uploads.id, ids))) : [];
   const names = new Map(files.map(({ id, name }) => [id, name]));
   const draft = { idea: input.idea, attachments: input.attachments.map((item) => ({ ...item, name: names.get(item.id) })) };
-  const base = { id, status: row.status, input: draft, targetGameId: row.targetGameId, taskId: row.taskId };
+  const stale = row.status === "pending" && Date.now() - (row.reviewedAt ?? row.createdAt).getTime() > 1_200_000;
+  const base = { id, status: stale ? "failed" : row.status, input: draft, targetGameId: row.targetGameId, taskId: row.taskId };
   if (row.capabilityVersion !== presetCapabilityVersion) return { ...base, status: "failed" };
   if (row.status !== "ready") return base;
   const spec = gameplaySpecSchema.parse(row.spec);

@@ -74,10 +74,11 @@ export function dashscopeMedia(pool: Pool, apiKey: string, workspaceId?: string,
       }
       return Buffer.concat(chunks, size);
     },
-    async transcribe({ wav }: { wav: Buffer }) {
+    async transcribe({ wav, signal }: { wav: Buffer; signal?: AbortSignal }) {
+      const timeout = AbortSignal.timeout(45_000);
       const output = await generate("transcription", { audio: `data:audio/wav;base64,${wav.toString("base64")}` }, {
         asr_options: { enable_itn: false },
-      }, AbortSignal.timeout(45_000));
+      }, signal ? AbortSignal.any([signal, timeout]) : timeout);
       const parts = output?.flatMap(({ text }) => text === undefined ? [] : [text]);
       if (!parts?.length) throw new Error("DashScope transcription response was incomplete.");
       return parts.join("");

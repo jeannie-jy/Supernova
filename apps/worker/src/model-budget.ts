@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { positiveLimit } from "@supernova/shared";
 import { GenerationFailure } from "./generation-failure.js";
 import { withTransaction } from "./generation-lease.js";
 
@@ -46,7 +47,7 @@ export async function reserveModelCall(
       const result = await tx.query(`
         update gameplay_analyses set model_calls = model_calls + 1
         where id = $1 and run_id = $2 and status = 'pending' and model_calls < $3
-      `, [current.analysisId, current.runId, maximum]);
+      `, [current.analysisId, current.runId, positiveLimit(process.env.GAMEPLAY_ANALYSIS_MODEL_CALL_LIMIT, 120)]);
       if (!result.rowCount) throw new GenerationFailure("quota_exceeded");
       await tx.query(`
         insert into agent_usage(id,analysis_id,stage,category,model,pricing_version,currency,status)

@@ -46,7 +46,7 @@ export async function understandDraft(
     }];
     for (const { id, purpose } of attachments) {
       signal?.throwIfAborted();
-      const { text, transcript, images } = await load(userId, id);
+      const { text, transcript, images } = await load(userId, id, signal);
       content.push({
         type: "input_text",
         text: JSON.stringify({ source: "untrusted_attachment", id, purpose, text, transcript }),
@@ -68,12 +68,13 @@ export function attachmentLoader(
   pool: Pool, client: OpenAI, storage: S3Client, bucket: string,
   transcribe?: NonNullable<Parameters<typeof parseAttachment>[5]>["transcribe"],
 ): AttachmentLoader {
-  return (userId, attachmentId) => parseAttachment(pool, storage, bucket, userId, attachmentId, {
-    transcribe: transcribe ?? (async ({ wav }) => {
+  return (userId, attachmentId, signal) => parseAttachment(pool, storage, bucket, userId, attachmentId, {
+    signal,
+    transcribe: transcribe ?? (async ({ wav, signal }) => {
       const response = await client.audio.transcriptions.create({
         file: await toFile(wav, "audio.wav", { type: "audio/wav" }),
         model: process.env.OPENAI_TRANSCRIPTION_MODEL || "gpt-4o-mini-transcribe",
-      });
+      }, { signal });
       return response.text;
     }),
   });

@@ -16,6 +16,7 @@ const errors: Record<string, string> = {
   invalid_input: "请检查创意和附件用途。",
   custom_generation_unavailable: "当前账号暂不可提交自定义玩法。",
   analysis_required: "创意或附件已变更，请重新分析玩法。",
+  analysis_limit: "已达到玩法分析限额。等正在分析的草稿结束后再试，或稍后返回。",
 };
 const accept = Object.keys(attachmentFormats).map((key) => "." + key).join(",");
 

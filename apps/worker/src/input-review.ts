@@ -23,7 +23,7 @@ export async function moderateInput(
 }
 
 export type InputModerator = (input: ModerationMultiModalInput[], signal?: AbortSignal) => Promise<ReviewDecision>;
-export type AttachmentLoader = (userId: string, attachmentId: string) => Promise<{
+export type AttachmentLoader = (userId: string, attachmentId: string, signal?: AbortSignal) => Promise<{
   text?: string; images?: string[]; transcript?: string;
 }>;
 
@@ -38,7 +38,7 @@ export async function reviewDraft(
     for (const { id } of attachments) {
       if (decision === "rejected") break;
       signal?.throwIfAborted();
-      const { text, images, transcript } = await load(userId, id);
+      const { text, images, transcript } = await load(userId, id, signal);
       const inputs: ModerationMultiModalInput[][] = [];
       for (const content of [text, transcript]) {
         for (const chunk of content?.match(/[\s\S]{1,6000}/gu) ?? []) {

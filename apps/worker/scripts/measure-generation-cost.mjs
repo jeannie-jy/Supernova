@@ -4,7 +4,9 @@ import { z } from "zod";
 const [people, monthlyFrequency, ...ids] = process.argv.slice(2);
 const cohort = z.coerce.number().int().positive().max(1_000_000).parse(people);
 const runsPerPerson = z.coerce.number().int().positive().max(1_000_000).parse(monthlyFrequency);
-const taskIds = [...new Set(z.array(z.uuid()).min(1).parse(ids))];
+const taskIds = [...new Set(z.array(z.uuid()).parse(ids.filter((id) => !id.startsWith("analysis:"))))];
+const analysisIds = [...new Set(z.array(z.uuid()).parse(ids.filter((id) => id.startsWith("analysis:")).map((id) => id.slice(9))))];
+if (!taskIds.length && !analysisIds.length) throw new Error("Supply a task ID or analysis:<id>.");
 const pool = new Pool({
   host: process.env.DATABASE_HOST,
   database: process.env.POSTGRES_DB,
@@ -27,7 +29,7 @@ try {
   if (result.rowCount !== taskIds.length) throw new Error("One or more task IDs do not exist.");
   const cost = await pool.query(`
     with sample as (
-      select a.task_id, a.attempt_no, u.stage, u.category, u.model, u.pricing_version, u.currency,
+      select coalesce(a.task_id, ga.task_id) as task_id, ga.id as analysis_id, a.attempt_no, u.stage, u.category, u.model, u.pricing_version, u.currency,
         u.estimated_nanodollars, case
           when u.currency = 'CNY' and u.category = 'moderation'
             and u.estimated_nanodollars is null and u.usage->'requests' = '1'::jsonb then case u.model
@@ -35,22 +37,30 @@ try {
               when 'green/baselineCheck' then 1500000
             end
         end as green_reference
-      from generation_attempts a join agent_usage u on u.attempt_id=a.id
-      where a.task_id=any($1::uuid[])
+      from agent_usage u left join generation_attempts a on u.attempt_id=a.id
+      left join gameplay_analyses ga on u.analysis_id=ga.id
+      where coalesce(a.task_id,ga.task_id)=any($1::uuid[]) or ga.id=any($2::uuid[])
     ), priced as (
-      select task_id, attempt_no, stage, category, model, currency,
+      select task_id, analysis_id, attempt_no, stage, category, model, currency,
         case when green_reference is not null then 'green-standard-2026-12-15' else pricing_version end as pricing_version,
         coalesce(estimated_nanodollars, green_reference) as amount
       from sample
     )
-    select task_id, attempt_no, stage, category, model, pricing_version, currency,
+    select task_id, analysis_id, attempt_no, stage, category, model, pricing_version, currency,
            count(*)::int as calls,
            count(*) filter (where amount is null)::int as unknown_calls,
            coalesce(sum(amount), 0)::text as nano
     from priced
-    group by task_id,attempt_no,stage,category,model,pricing_version,currency
-    order by task_id,attempt_no,stage,category,model,pricing_version,currency
-  `, [taskIds]);
+    group by task_id,analysis_id,attempt_no,stage,category,model,pricing_version,currency
+    order by task_id,analysis_id,attempt_no,stage,category,model,pricing_version,currency
+  `, [taskIds, analysisIds]);
+  const analyses = await pool.query(`
+    select ga.id,ga.task_id,ga.status,ga.model_calls,
+      (extract(epoch from max(u.created_at)-ga.created_at)*1000)::bigint::text as last_call_offset_ms
+    from gameplay_analyses ga left join agent_usage u on u.analysis_id=ga.id
+    where ga.task_id=any($1::uuid[]) or ga.id=any($2::uuid[])
+    group by ga.id order by ga.id
+  `, [taskIds, analysisIds]);
   const timings = await pool.query(`
     with spans as (
       select a.task_id, a.attempt_no, e.stage, e.kind, e.created_at,
@@ -77,6 +87,7 @@ try {
   }]));
   console.log(JSON.stringify({
     tasks: result.rows,
+    analyses: analyses.rows,
     buildAndTestTimings: timings.rows,
     ledger: cost.rows.map(({ nano, ...row }) => ({
       ...row, known_amount: formatAmount(nano),

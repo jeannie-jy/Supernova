@@ -21,10 +21,12 @@ export async function parseAttachment(
   pool: Pool, client: S3Client, bucket: string, userId: string, attachmentId: string,
   options: {
     parserUrl?: string;
-    transcribe?: (audio: { attachmentId: string; wav: Buffer; durationSeconds: number }) => Promise<string>;
+    signal?: AbortSignal;
+    transcribe?: (audio: { attachmentId: string; wav: Buffer; durationSeconds: number; signal?: AbortSignal }) => Promise<string>;
   } = {},
 ) {
   const parserUrl = options.parserUrl ?? process.env.ATTACHMENT_PARSER_URL;
+  const timeout = (ms: number) => options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
   if (!parserUrl) throw new Error("附件解析服务未配置。");
   const [attachment] = (await pool.query<{
     object_key: string; byte_size: number; sha256: string; media_type: string;
@@ -35,7 +37,7 @@ export async function parseAttachment(
   if (!attachment) throw new Error("附件暂不可用。");
 
   const blob = await client.send(new GetObjectCommand({ Bucket: bucket, Key: attachment.object_key }), {
-    abortSignal: AbortSignal.timeout(15_000),
+    abortSignal: timeout(15_000),
   });
   if (!blob.Body || blob.ContentLength !== attachment.byte_size) {
     if (blob.Body && "destroy" in blob.Body) blob.Body.destroy();
@@ -48,7 +50,7 @@ export async function parseAttachment(
     method: "POST",
     headers: { "Content-Type": attachment.media_type },
     body: Buffer.from(bytes),
-    signal: AbortSignal.timeout(30_000),
+    signal: timeout(30_000),
   });
   if (!response.ok) {
     const error: unknown = await response.json().catch(() => undefined);
@@ -59,7 +61,7 @@ export async function parseAttachment(
   if (!options.transcribe || !parsed.audio || !parsed.durationSeconds) return { attachmentId, ...parsed };
   const { audio, ...media } = parsed;
   const transcript = await options.transcribe({
-    attachmentId, wav: Buffer.from(audio, "base64"), durationSeconds: parsed.durationSeconds,
+    attachmentId, wav: Buffer.from(audio, "base64"), durationSeconds: parsed.durationSeconds, signal: options.signal,
   });
   return { attachmentId, ...media, transcript };
 }

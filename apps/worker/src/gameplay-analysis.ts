@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import type { PgBoss } from "pg-boss";
 import { z } from "zod";
 import {
-  gameplayAnalysisQueue, gameplayInputSchema, gameplaySpecSchema, presetCapabilityVersion, validateGameplaySources,
+  gameplayAnalysisQueue, gameplayInputSchema, gameplaySpecSchema, positiveLimit, presetCapabilityVersion, validateGameplaySources,
   type GameplayAttachment,
 } from "@supernova/shared";
 import { interpretAssets, understandDraft } from "./asset-understanding.js";
@@ -56,7 +56,8 @@ export async function startGameplayAnalysisConsumer(
       returning user_id, capability_version, reviewed_at, input, attachments
     `, [analysisId, runId]);
     if (!analysis) return;
-    const signal = AbortSignal.any([job.signal, AbortSignal.timeout(240_000)]);
+    const deadline = AbortSignal.timeout(Math.min(280_000, positiveLimit(process.env.GAMEPLAY_ANALYSIS_TIMEOUT_MS, 240_000)));
+    const signal = AbortSignal.any([job.signal, deadline]);
     const context = { analysisId, runId };
     const finish = async (status: string, spec?: ReturnType<typeof gameplaySpecSchema.parse>) => {
       const json = spec && JSON.stringify(spec);
@@ -77,7 +78,7 @@ export async function startGameplayAnalysisConsumer(
         signal.throwIfAborted();
         const existing = cache.get(id);
         if (existing) return existing;
-        const loaded = load(userId, id);
+        const loaded = load(userId, id, signal);
         cache.set(id, loaded);
         return loaded;
       };
@@ -98,7 +99,7 @@ export async function startGameplayAnalysisConsumer(
       signal.throwIfAborted();
       await finish("ready", spec);
     } catch (error) {
-      if (job.retryCount >= job.retryLimit || error instanceof GenerationFailure) await finish("failed");
+      if (deadline.aborted || job.retryCount >= job.retryLimit || error instanceof GenerationFailure) await finish("failed");
       else throw new Error("Gameplay analysis interrupted.");
     }
   });
