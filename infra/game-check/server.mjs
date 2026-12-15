@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -8,6 +9,40 @@ const maxBodyBytes = 40 * 1024 * 1024;
 const origin = "http://game-check.invalid";
 const html = '<!doctype html><meta charset="utf-8"><div id="game"></div>';
 let busy = false;
+let customBusy = false;
+
+async function verifyCustom(input) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ["/app/custom-browser.mjs"], {
+      detached: true, stdio: ["pipe", "pipe", "ignore"],
+    });
+    const failed = { passed: false, reason: "browser_test_failed" };
+    let output = "";
+    const deadline = setTimeout(() => {
+      if (child.pid) {
+        try { process.kill(-child.pid, "SIGKILL"); } catch {}
+      }
+    }, 15_000);
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      output += chunk;
+      if (output.length > 1_000_000 && child.pid) {
+        try { process.kill(-child.pid, "SIGKILL"); } catch {}
+      }
+    });
+    child.stdin.on("error", () => {});
+    child.on("error", () => {
+      clearTimeout(deadline);
+      resolve(failed);
+    });
+    child.on("close", (code) => {
+      clearTimeout(deadline);
+      if (code !== 0) return resolve(failed);
+      try { resolve(JSON.parse(output)); } catch { resolve(failed); }
+    });
+    child.stdin.end(JSON.stringify(input));
+  });
+}
 
 async function verify({ assets, rules, plan }) {
   const directory = await mkdtemp("/tmp/game-check-");
@@ -97,11 +132,13 @@ async function verifyBrowser({ entry, assets, rules, plan }) {
 
 createServer({ requestTimeout: 15_000 }, async (request, response) => {
   const reply = (status, body) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
-  if (request.method !== "POST" || request.url !== "/test") return reply(404, {});
-  if (busy) return reply(503, {});
+  const custom = request.url === "/test-custom";
+  if (request.method !== "POST" || (!custom && request.url !== "/test")) return reply(404, {});
+  if (custom ? customBusy : busy) return reply(503, {});
   const size = Number(request.headers["content-length"]);
   if (!Number.isSafeInteger(size) || size <= 0 || size > maxBodyBytes) return reply(413, {});
-  busy = true;
+  if (custom) customBusy = true;
+  else busy = true;
   let deadline;
   try {
     const chunks = [];
@@ -112,6 +149,7 @@ createServer({ requestTimeout: 15_000 }, async (request, response) => {
       chunks.push(chunk);
     }
     const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (custom) return reply(200, await verifyCustom(data));
     const reason = await Promise.race([
       verify(data),
       new Promise((_, reject) => {
@@ -126,6 +164,7 @@ createServer({ requestTimeout: 15_000 }, async (request, response) => {
     reply(200, { passed: false, reason: "browser_test_failed" });
   } finally {
     clearTimeout(deadline);
-    busy = false;
+    if (custom) customBusy = false;
+    else busy = false;
   }
 }).listen(3003, "0.0.0.0");

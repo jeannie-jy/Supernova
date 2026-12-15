@@ -313,6 +313,11 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [自定义编译脚本](../packages/game-runtime/scripts/build-custom.mjs) 校验源码并用固定依赖构建单一 bundle。[构建服务](../infra/custom-build/server.mjs) 限制请求体积、并发与编译时间，[子进程入口](../infra/custom-build/compile.mjs) 负责传递源码与产物。
 - [构建镜像](../infra/custom-build/Dockerfile) 预装 SDK 和引擎，[Compose](../compose.yaml) 设置内部网络及 CPU、内存、进程与临时目录配额。
 
+## 第 58 步试玩隔离
+
+- [运行环境配置](../infra/runtime/Caddyfile) 设置内容与权限策略。[运行帧加载器](../infra/runtime/public/runner.js) 验证 v2 字节和摘要，并切换到只允许本地 Blob 的资源策略。[播放器](../apps/web/src/games/player.tsx) 传递已登记资源的完整性信息。
+- [测试服务](../infra/game-check/server.mjs) 对独立试玩进程组设置外部超时，[自定义浏览器进程](../infra/game-check/custom-browser.mjs) 加载沙箱运行帧并限制请求路由。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

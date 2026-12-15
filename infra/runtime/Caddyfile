@@ -1,6 +1,7 @@
 :80 {
   respond /health "ok"
-  header Content-Security-Policy "default-src 'none'; script-src 'self' {$RUNTIME_ASSET_ORIGIN}; connect-src {$RUNTIME_ASSET_ORIGIN}; img-src data: {$RUNTIME_ASSET_ORIGIN}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  header Content-Security-Policy "default-src 'none'; script-src 'self' blob: {$RUNTIME_ASSET_ORIGIN}; connect-src blob: {$RUNTIME_ASSET_ORIGIN}; img-src blob: data: {$RUNTIME_ASSET_ORIGIN}; media-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'"
+  header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), fullscreen=()"
   root * /srv
   file_server
 }

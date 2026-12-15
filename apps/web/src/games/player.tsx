@@ -155,7 +155,7 @@ export function GamePlayer({
       const entry = urls.get(manifest.entry.path);
       if (!entry) throw new Error("Game entry unavailable.");
       const assets = manifest.assets.filter((asset) => manifest.runtime.protocolVersion === 2 || asset.mediaType.startsWith("image/"))
-        .map((asset) => ({ id: asset.id, url: urls.get(asset.path), required: asset.required }));
+        .map((asset) => ({ id: asset.id, url: urls.get(asset.path), required: asset.required, sha256: asset.sha256, bytes: asset.bytes }));
       if (assets.some((asset) => asset.required && !asset.url)) return fail("asset");
 
       const target = frame.current?.contentWindow;
