@@ -60,6 +60,8 @@ flowchart TD
 
 构建服务用独立、无外网的临时执行环境运行锁定版本的 esbuild，并预装平台 SDK 和 Phaser。测试运行器单独驱动 Playwright，用实际输入和画面或交互状态检查玩法。公开 Play 在独立站点的 sandboxed iframe 执行经验证的 bundle，资源只从该版本已登记的分发地址加载。源码和测试证据独立私有保存，发布依据绑定到具体版本。[自定义玩法实施](./implementation-plan.md#七自定义玩法)
 
+第 69–75 步沿用 Next.js、PostgreSQL、LangGraph.js、pg-boss 和共享 Zod 契约。新增可恢复的草稿分析，确认后由服务端按版本化能力表选择现有生成分支。Playwright 按规格的结束方式验证，并从通过断言的画面提取审核证据。[玩法理解与验收](./design-document.md#9-玩法理解分流与验收)
+
 ## 4. 产物、发布和治理
 
 - 使用 `games/{gameId}/versions/{versionId}/` 存放 `manifest.json`、`bundle/` 和 `assets/`。manifest 带协议版本、入口、素材引用及完整性信息。上传并验证所需对象可读后，在数据库事务内登记版本及产物 key，再标记生成成功。清理长期未登记且无任务正在使用的产物。

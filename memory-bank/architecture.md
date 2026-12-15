@@ -405,3 +405,9 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 预设玩法策划为新横版任务保存主题配色、缺口数和守卫生命。Worker 按这些参数布局可达地形，生成并审核主题远景。Phaser 复用跟随镜头、地块和透明像素角色动作。带守卫的关卡记录取核和终点条件。[策划](../apps/worker/src/game-planning.ts) · [布局](../apps/worker/src/game-generation.ts) · [横版场景](../packages/game-runtime/src/platform-scene.ts)
 - 隔离浏览器用真实按键检查新横版关卡的起跳、镜头、视差和画布尺寸，并验证战斗、取核、通关及重开。历史记录没有横版像素参数时按旧流程读取。[试玩验收](../infra/game-check/server.mjs) · [试玩节点](../apps/worker/src/game-test.ts)
+
+
+## 第 69–75 步 · 计划中的创作流程
+
+- Create 的多模态草稿先进入可恢复的私有分析。分析复用现有审核、隔离解析和素材理解，服务端按核心机制和能力表匹配路线。确认时冻结规格摘要并原子入队。现有历史、额度和账本关联分析记录。
+- 两条生成路径计划共享规格及规则 ID。验收证据按结束方式采集，同一版本的候选、资源、规格和截图可相互追溯。旧作品继续由各自 manifest 协议加载。具体接口、存储及测试随实现补记。[设计与契约](./design-document.md#9-玩法理解分流与验收) · [实施步骤](./implementation-plan.md#八玩法理解分流与无尽验收)
