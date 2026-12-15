@@ -31,7 +31,7 @@ createServer(async (request, response) => {
     cwd = await mkdtemp("/tmp/game-build-");
     const result = await new Promise((resolve) => {
       const child = execFile(process.execPath, [compiler], {
-        cwd, env: { PATH: "/usr/local/bin:/usr/bin:/bin" }, timeout: 12_000,
+        cwd, env: { PATH: "/usr/local/bin:/usr/bin:/bin", GOMAXPROCS: "2" }, timeout: 12_000,
         killSignal: "SIGKILL", maxBuffer: maxOutput, encoding: "buffer",
       }, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
       child.stdin.on("error", () => {});
