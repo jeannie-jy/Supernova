@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { generationProtocolSchema } from "./generation-input.js";
 
 const assetId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
@@ -26,10 +27,10 @@ const asset = z.strictObject({
 });
 
 export const manifestSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  schemaVersion: generationProtocolSchema,
   gameId: assetId,
   versionId: assetId,
-  runtime: z.strictObject({ id: z.literal("phaser"), protocolVersion: z.literal(1) }),
+  runtime: z.strictObject({ id: z.literal("phaser"), protocolVersion: generationProtocolSchema }),
   entry: z.strictObject({
     path: artifactPath("bundle").refine((value) => /\.m?js$/.test(value)),
     mediaType: z.literal("text/javascript"),
@@ -37,7 +38,10 @@ export const manifestSchema = z.strictObject({
     sha256: digest,
   }),
   assets: z.array(asset).max(100),
-}).superRefine(({ assets }, context) => {
+}).superRefine(({ assets, schemaVersion, runtime }, context) => {
+  if (schemaVersion !== runtime.protocolVersion) {
+    context.addIssue({ code: "custom", path: ["runtime", "protocolVersion"], message: "Manifest and runtime versions must match." });
+  }
   for (const field of ["id", "path"] as const) {
     const seen = new Set<string>();
     assets.forEach((item, index) => {
@@ -86,6 +90,9 @@ export const gameArtifactContractSchema = z.strictObject({
   manifest: manifestSchema,
   rules: gameRulesSchema,
 }).superRefine(({ manifest, rules }, context) => {
+  if (manifest.runtime.protocolVersion !== 1) {
+    context.addIssue({ code: "custom", path: ["manifest", "runtime"], message: "Preset rules require protocol v1." });
+  }
   const images = new Set(
     manifest.assets.filter((item) => item.required && item.mediaType.startsWith("image/"))
       .map((item) => item.id),

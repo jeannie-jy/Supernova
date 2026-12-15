@@ -7,6 +7,8 @@ async function startGame(event) {
       !Array.isArray(data.assets) || data.assets.some((asset) =>
         !asset || typeof asset.id !== "string" || typeof asset.url !== "string")) return;
 
+  const protocolVersion = data.protocolVersion ?? 1;
+  if (protocolVersion !== 1 && protocolVersion !== 2) return;
   window.removeEventListener("message", startGame);
   const send = (type, fields = {}) => port.postMessage({ type, nonce: data.nonce, ...fields });
   const assets = Object.create(null);
@@ -25,8 +27,9 @@ async function startGame(event) {
     return;
   }
 
-  window.supernovaStartGame = (start) => {
-    delete window.supernovaStartGame;
+  const entryName = protocolVersion === 2 ? "supernovaStartCustomGame" : "supernovaStartGame";
+  window[entryName] = (start) => {
+    delete window[entryName];
     try {
       start(document.querySelector("#game"), assets, {
         ready: () => send("ready"),
@@ -34,7 +37,7 @@ async function startGame(event) {
         end: (result) => send("end", { result }),
       });
     } catch {
-      send("error");
+      send("error", { reason: "load" });
     }
   };
   const hash = data.sha256.match(/../g).map((value) => String.fromCharCode(Number.parseInt(value, 16)));

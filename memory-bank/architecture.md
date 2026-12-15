@@ -303,6 +303,11 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [玩法规格](../packages/shared/src/custom-game-plan.ts) 校验操作、状态转换、胜负条件、素材引用和验收关联。[自定义策划节点](../apps/worker/src/custom-game-planning.ts) 使用素材理解结果生成规格，在当前尝试的检查点内保存。
 - [Worker 分发](../apps/worker/src/generation-pipeline.ts) 根据持久化输入协议选择策划节点。[任务进度服务](../apps/web/src/generation/progress.ts) 从规格提取摘要，由 [Create 进度面板](../apps/web/app/create/task-progress.tsx) 展示。
 
+## 第 56 步自定义游戏运行契约
+
+- [manifest 契约](../packages/shared/src/game-contract.ts) 校验 manifest 和运行协议的版本对应关系。[自定义宿主接口](../packages/game-runtime/src/custom-runtime.ts) 提供受控素材解析和状态回调。
+- [播放器](../apps/web/src/games/player.tsx) 将验证过的协议、摘要和资源通过消息通道交给运行帧。[运行帧加载器](../infra/runtime/public/runner.js) 按协议选择入口注册。重开重新申请并加载已登记的产物。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

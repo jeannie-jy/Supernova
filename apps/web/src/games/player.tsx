@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { manifestSchema } from "@supernova/shared";
+import { generationProtocolSchema, manifestSchema } from "@supernova/shared";
 import { z } from "zod";
 import styles from "./player.module.css";
 
 const accessSchema = z.object({
   gameId: z.string(),
   versionId: z.string(),
-  protocolVersion: z.literal(1),
+  protocolVersion: generationProtocolSchema,
   manifestUrl: z.url(),
   manifestSha256: z.string().regex(/^[0-9a-f]{64}$/),
   ticket: z.string(),
@@ -154,7 +154,7 @@ export function GamePlayer({
       const urls = new Map(resources.resources.map((item) => [item.path, item.url]));
       const entry = urls.get(manifest.entry.path);
       if (!entry) throw new Error("Game entry unavailable.");
-      const assets = manifest.assets.filter((asset) => asset.mediaType.startsWith("image/"))
+      const assets = manifest.assets.filter((asset) => manifest.runtime.protocolVersion === 2 || asset.mediaType.startsWith("image/"))
         .map((asset) => ({ id: asset.id, url: urls.get(asset.path), required: asset.required }));
       if (assets.some((asset) => asset.required && !asset.url)) return fail("asset");
 
@@ -179,7 +179,7 @@ export function GamePlayer({
         else fail(message.reason ?? "load");
       };
       target.postMessage({
-        type: "start", nonce, entry, assets: assets.filter((asset) => asset.url),
+        type: "start", nonce, entry, assets: assets.filter((asset) => asset.url), protocolVersion: access.protocolVersion,
         sha256: manifest.entry.sha256,
         parentOrigin: window.location.origin,
       }, "*", [handshake.port2]);

@@ -54,6 +54,13 @@ describe("game artifact contract", () => {
   it("rejects unknown protocol versions and invalid digests", () => {
     expect(manifestSchema.safeParse({ ...manifest, schemaVersion: 2 }).success).toBe(false);
     expect(manifestSchema.safeParse({ ...manifest, runtime: { ...manifest.runtime, protocolVersion: 2 } }).success).toBe(false);
+    expect(manifestSchema.safeParse({ ...manifest, schemaVersion: 3, runtime: { ...manifest.runtime, protocolVersion: 3 } }).success).toBe(false);
     expect(manifestSchema.safeParse({ ...manifest, entry: { ...manifest.entry, sha256: "unknown" } }).success).toBe(false);
+  });
+
+  it("accepts a matched v2 manifest and keeps preset rules on v1", () => {
+    const custom = { ...manifest, schemaVersion: 2, runtime: { ...manifest.runtime, protocolVersion: 2 } };
+    expect(manifestSchema.safeParse(custom).success).toBe(true);
+    expect(gameArtifactContractSchema.safeParse({ manifest: custom, rules: platformer }).success).toBe(false);
   });
 });
