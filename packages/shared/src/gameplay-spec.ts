@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { platformPaletteSchema } from "./game-contract.js";
+import { platformPaletteSchema } from "./platform-palette.js";
 
 const description = z.string().trim().min(1).max(1_000);
 const ruleId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);

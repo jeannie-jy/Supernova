@@ -27,26 +27,18 @@ export type AttachmentLoader = (userId: string, attachmentId: string) => Promise
   text?: string; images?: string[]; transcript?: string;
 }>;
 
-export function createInputReview(pool: Pool, moderate: InputModerator, load: AttachmentLoader): WorkflowStage {
-  return async (stage, attemptId, signal, leaseGeneration) => {
-    if (stage !== "review_input") return;
-    const { rows: [task] } = await pool.query<{
-      submitted_by: string; input_snapshot: unknown; decision: ReviewDecision | null;
-    }>(`
-      select t.submitted_by, t.input_snapshot, r.decision
-      from generation_attempts a join generation_tasks t on t.id = a.task_id
-      left join input_reviews r on r.attempt_id = a.id where a.id = $1
-    `, [attemptId]);
-    if (!task) throw new Error("Generation input unavailable.");
-    if (task.decision) return task.decision;
-    const { idea, attachments } = generationSnapshotSchema.parse(task.input_snapshot);
+export async function reviewDraft(
+  input: Pick<ReturnType<typeof generationSnapshotSchema.parse>, "idea" | "attachments">,
+  userId: string, moderate: InputModerator, load: AttachmentLoader, signal?: AbortSignal,
+) {
+    const { idea, attachments } = input;
     let decision = await moderate([
       { type: "text", text: [idea, ...attachments.map(({ purpose }) => purpose)].join("\n") },
     ], signal);
     for (const { id } of attachments) {
       if (decision === "rejected") break;
       signal?.throwIfAborted();
-      const { text, images, transcript } = await load(task.submitted_by, id);
+      const { text, images, transcript } = await load(userId, id);
       const inputs: ModerationMultiModalInput[][] = [];
       for (const content of [text, transcript]) {
         for (const chunk of content?.match(/[\s\S]{1,6000}/gu) ?? []) {
@@ -65,7 +57,22 @@ export function createInputReview(pool: Pool, moderate: InputModerator, load: At
         if (result === "needs_review") decision = result;
       }
     }
+    return decision;
+}
 
+export function createInputReview(pool: Pool, moderate: InputModerator, load: AttachmentLoader): WorkflowStage {
+  return async (stage, attemptId, signal, leaseGeneration) => {
+    if (stage !== "review_input") return;
+    const { rows: [task] } = await pool.query<{
+      submitted_by: string; input_snapshot: unknown; decision: ReviewDecision | null;
+    }>(`
+      select t.submitted_by, t.input_snapshot, r.decision
+      from generation_attempts a join generation_tasks t on t.id = a.task_id
+      left join input_reviews r on r.attempt_id = a.id where a.id = $1
+    `, [attemptId]);
+    if (!task) throw new Error("Generation input unavailable.");
+    if (task.decision) return task.decision;
+    const decision = await reviewDraft(generationSnapshotSchema.parse(task.input_snapshot), task.submitted_by, moderate, load, signal);
     signal?.throwIfAborted();
     const reason = { allowed: "automatic_pass", rejected: "automatic_flag", needs_review: "manual_review_required" }[decision];
     await withTransaction(pool, async (tx) => {

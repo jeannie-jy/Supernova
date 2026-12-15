@@ -56,7 +56,7 @@ export default async function AdminPage({ searchParams }: {
     governanceQueues(closed), governanceMetrics(), traceId ? traceBusinessEvents(traceId) : [],
     section === "cost" ? generationCostTotals(new Date(now.getTime() - 30 * 86400_000), now) : [],
   ]);
-  const [reports, inputs, publications, failures, restricted, audit] = queues;
+  const [reports, inputs, publications, failures, restricted, audit, draftAnalyses] = queues;
   const report = reports.find(({ id }) => id === reportId) ?? reports[0];
 
   async function logout() {
@@ -93,10 +93,13 @@ export default async function AdminPage({ searchParams }: {
     ["Play 加载失败率", percentage(metrics.play_failed, metrics.play_ready + metrics.play_failed), "按公开启动结果统计"],
   ];
   const queuesBySection = {
-    inputs: inputs.map((item) => ({
+    inputs: [...inputs.map((item) => ({
       id: item.attemptId, label: `尝试 ${item.attemptId}`,
       actions: controls([["approve_input", item.attemptId, "批准生成输入"], ["reject_input", item.attemptId, "拒绝生成输入"]]),
-    })),
+    })), ...draftAnalyses.map(({ id }) => ({
+      id, label: `玩法分析 ${id}`,
+      actions: controls([["approve_input", id, "继续玩法分析"], ["reject_input", id, "拒绝草稿输入"]]),
+    }))],
     packages: publications.map((item) => ({
       id: item.id, label: `版本 ${item.versionId} · ${item.reviewReason ?? "等待审核"}`,
       actions: controls([

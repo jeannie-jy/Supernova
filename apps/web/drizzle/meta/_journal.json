@@ -169,6 +169,20 @@
       "when": 1797305617540,
       "tag": "0023_custom-version-verification",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797337989893,
+      "tag": "0024_gameplay-analyses",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797338100732,
+      "tag": "0025_analysis-usage",
+      "breakpoints": true
     }
   ]
 }

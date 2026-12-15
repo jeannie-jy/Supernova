@@ -7,6 +7,7 @@ const statusByError = {
   idempotency_conflict: 409, daily_limit: 429, concurrent_limit: 429,
   invalid_attachments: 422, game_unavailable: 404,
   custom_generation_unavailable: 403,
+  analysis_required: 409,
 };
 
 export async function generationRequest(request: Request, gameId?: string) {

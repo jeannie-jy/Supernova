@@ -28,5 +28,6 @@ export { gameplaySpecSchema, validateGameplaySources, type GameplaySpec, type Ga
 export { matchGameplayPreset, presetCapabilities, presetCapabilityVersion, type GameplayRoute, type PresetName } from "./preset-capabilities.js";
 export {
   generationDraftInputSchema, generationModeSchema, generationProtocolSchema, generationSnapshotSchema,
+  frozenGameplaySchema, gameplayInputSchema, gameplayAnalysisQueue, gameplayAnalysisStatus,
   protocolForMode, type GenerationMode,
 } from "./generation-input.js";

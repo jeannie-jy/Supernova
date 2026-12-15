@@ -45,7 +45,10 @@ function covers(spec: GameplaySpec, preset: PresetName) {
       [...mechanics].some((kind) => !profile.required.includes(kind) && !profile.optional.includes(kind))) {
     return false;
   }
-  if (!spec.controls.every(({ action, input }) => profile.controls[action]?.includes(input)) ||
+  if (!spec.controls.every(({ action, input }) => {
+    const code = /^[a-z]$/i.test(input) ? "Key" + input.toUpperCase() : input;
+    return profile.controls[action]?.includes(code);
+  }) ||
       (spec.controls.some(({ action }) => action === "attack") && !mechanics.has("guardian-core"))) {
     return false;
   }

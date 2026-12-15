@@ -5,12 +5,12 @@ import { z } from "zod";
 import { GenerationFailure } from "./generation-failure.js";
 import { withTransaction } from "./generation-lease.js";
 
-export const modelContext = new AsyncLocalStorage<{
+export const modelContext = new AsyncLocalStorage<({
   attemptId: string;
   leaseGeneration: number;
   stage: string;
   protocolVersion?: 1 | 2;
-}>();
+} | { analysisId: string; runId: string; stage: string })>();
 
 const count = z.int().nonnegative();
 const usageSchema = z.object({
@@ -38,10 +38,22 @@ export async function reserveModelCall(
   const limit = Number(process.env.GENERATION_MODEL_CALL_LIMIT ?? 120);
   const maximum = Number.isSafeInteger(limit) && limit > 0 ? limit : 120;
   const custom = Number(process.env.CUSTOM_GENERATION_MODEL_CALL_LIMIT ?? 60);
-  const allowed = current.protocolVersion === 2
+  const allowed = "protocolVersion" in current && current.protocolVersion === 2
     ? Math.min(maximum, Number.isSafeInteger(custom) && custom > 0 ? custom : 60) : maximum;
   const callId = randomUUID();
   await withTransaction(pool, async (tx) => {
+    if ("analysisId" in current) {
+      const result = await tx.query(`
+        update gameplay_analyses set model_calls = model_calls + 1
+        where id = $1 and run_id = $2 and status = 'pending' and model_calls < $3
+      `, [current.analysisId, current.runId, maximum]);
+      if (!result.rowCount) throw new GenerationFailure("quota_exceeded");
+      await tx.query(`
+        insert into agent_usage(id,analysis_id,stage,category,model,pricing_version,currency,status)
+        values ($1,$2,$3,$4,$5,$6,$7,'unknown')
+      `, [callId, current.analysisId, current.stage, category, model, version, currency]);
+      return;
+    }
     const result = await tx.query(`
       update generation_attempts set model_calls = model_calls + 1
       where id = $1 and lease_generation = $2 and status = 'running'

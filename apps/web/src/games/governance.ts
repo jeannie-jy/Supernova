@@ -2,9 +2,10 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
 import { db } from "../db";
-import { gameReports, games, generationAttempts, generationTasks, inputReviews, moderationActions, publicationRequests } from "../db/schema";
+import { gameReports, gameplayAnalyses, games, generationAttempts, generationTasks, inputReviews, moderationActions, publicationRequests } from "../db/schema";
 import { generationQueue, publicationQueue } from "../generation/queue";
 import { getBoss, retryGeneration } from "../generation/submit";
+import { enqueueAnalysis } from "../generation/gameplay-analysis";
 
 export const governanceInput = z.object({
   action: z.enum(["close_report", "restrict", "restore", "approve_input", "reject_input", "approve_publication", "reject_publication", "retry_task"]),
@@ -35,6 +36,8 @@ export async function governanceQueues(closed: boolean) {
     db.select({ action: moderationActions.action, targetId: moderationActions.targetId,
       reason: moderationActions.reason, createdAt: moderationActions.createdAt,
     }).from(moderationActions).orderBy(desc(moderationActions.createdAt)).limit(30),
+    db.select({ id: gameplayAnalyses.id }).from(gameplayAnalyses).where(eq(gameplayAnalyses.status, "needs_review"))
+      .orderBy(desc(gameplayAnalyses.createdAt)).limit(50),
   ]);
 }
 
@@ -62,6 +65,14 @@ export async function moderate(adminId: string, { action, id, reason }: z.infer<
       await audit(game.visibility, visibility);
     } else if (action === "approve_input" || action === "reject_input") {
       const decision = action === "approve_input" ? "allowed" : "rejected";
+      const analyses = await tx.update(gameplayAnalyses).set({
+        status: decision === "allowed" ? "pending" : "rejected", reviewedAt: new Date(),
+      }).where(and(eq(gameplayAnalyses.id, id), eq(gameplayAnalyses.status, "needs_review"))).returning({ id: gameplayAnalyses.id });
+      if (analyses.length) {
+        if (decision === "allowed") await enqueueAnalysis(boss!, tx, id);
+        await audit("needs_review", decision);
+        return;
+      }
       const changed = await tx.update(inputReviews).set({ decision, reasonCode: "human_review", resolvedAt: new Date() })
         .where(and(eq(inputReviews.attemptId, id), eq(inputReviews.decision, "needs_review"))).returning({ id: inputReviews.attemptId });
       if (!changed.length) return;

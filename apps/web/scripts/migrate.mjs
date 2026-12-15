@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import { createGenerationBoss, generationQueue, publicationQueue } from "../src/generation/queue.ts";
+import { gameplayAnalysisQueue } from "@supernova/shared";
 
 const pool = new Pool({
   host: process.env.DATABASE_HOST,
@@ -17,6 +18,7 @@ try {
     await boss.start();
     await boss.createQueue(generationQueue);
     await boss.createQueue(publicationQueue);
+    await boss.createQueue(gameplayAnalysisQueue);
   } finally {
     await boss.stop();
   }

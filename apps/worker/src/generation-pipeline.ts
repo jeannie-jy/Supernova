@@ -21,6 +21,7 @@ import { startPublicationConsumer } from "./publication-consumer.js";
 import { budgetedModelFetch } from "./model-budget.js";
 import { readStageResult } from "./stage-results.js";
 import { createArtifactStore } from "./version-artifacts.js";
+import { startGameplayAnalysisConsumer } from "./gameplay-analysis.js";
 
 export async function startGenerationPipeline(pool: Pool) {
   const { OPENAI_API_KEY, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, GAME_CHECK_URL } = process.env;
@@ -100,6 +101,7 @@ export async function startGenerationPipeline(pool: Pool) {
       return handlers[stage](stage, id, signal, leaseGeneration, context);
     }
   }, { requireVersion: true });
+  await startGameplayAnalysisConsumer(pool, boss, responses, moderate, load);
   const publicationReviewer = openai.withOptions({ fetch: globalThis.fetch });
   await startPublicationConsumer(pool, boss, store, green ?? ((input, signal) => moderateInput(publicationReviewer, input, signal)));
 }

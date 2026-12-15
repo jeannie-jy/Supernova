@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
-import { attachmentFormat, attachmentFormats, generationModeSchema, type GenerationMode } from "@supernova/shared";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { attachmentFormat, attachmentFormats, type GameplayRoute, type GameplaySpec, type GenerationMode } from "@supernova/shared";
 import styles from "./composer.module.css";
 import { TaskProgress } from "./task-progress";
 
@@ -15,6 +15,7 @@ const errors: Record<string, string> = {
   invalid_attachments: "部分附件暂不可用，请移除后重新上传。",
   invalid_input: "请检查创意和附件用途。",
   custom_generation_unavailable: "当前账号暂不可提交自定义玩法。",
+  analysis_required: "创意或附件已变更，请重新分析玩法。",
 };
 const accept = Object.keys(attachmentFormats).map((key) => "." + key).join(",");
 
@@ -35,20 +36,27 @@ function fileIdentity(file: File) {
   return JSON.stringify([file.name, file.size, file.lastModified]);
 }
 
-export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: {
-  limits: { daily: number; concurrent: number }; initialTaskId?: string;
-  allowCustom: boolean;
-  editing?: { game: string; version?: string; draft: {
-    idea: string; mode?: GenerationMode; attachments: { id: string; name?: string; purpose: string }[];
-  } };
-}) {
-  const [idea, setIdea] = useState(editing?.draft.idea ?? "");
-  const originalMode = editing?.draft.mode ?? "preset";
-  const [mode, setMode] = useState<GenerationMode>(originalMode);
-  const [attachments, setAttachments] = useState<Attachment[]>(() => editing?.draft.attachments.map(({ id, name, purpose }) => ({
+type Draft = { idea: string; mode?: GenerationMode; attachments: { id: string; name?: string; purpose: string }[] };
+type Analysis = {
+  id: string; status: "pending" | "needs_review" | "rejected" | "ready" | "failed";
+  input: Draft; targetGameId: string | null; taskId: string | null;
+  route?: GameplayRoute; spec?: GameplaySpec; blocked?: string;
+};
+
+function draftAttachments(draft?: Draft): Attachment[] {
+  return draft?.attachments.map(({ id, name, purpose }) => ({
     key: id, name: name ?? "附件暂不可用", purpose, attachmentId: id,
     status: name ? "ready" : "error", error: name ? undefined : "请移除此附件或重新上传。",
-  })) ?? []);
+  })) ?? [];
+}
+
+export function CreateComposer({ limits, initialTaskId, editing, storageScope }: {
+  limits: { daily: number; concurrent: number }; initialTaskId?: string;
+  storageScope: string;
+  editing?: { game: string; version?: string; draft: Draft; originalDraft?: Draft };
+}) {
+  const [idea, setIdea] = useState(editing?.draft.idea ?? "");
+  const [attachments, setAttachments] = useState<Attachment[]>(() => draftAttachments(editing?.draft));
   const [selectionError, setSelectionError] = useState("");
   const controllers = useRef(new Map<string, AbortController>());
   const submission = useRef<{ input: string; key: string } | undefined>(undefined);
@@ -57,19 +65,108 @@ export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: 
   const [taskId, setTaskId] = useState(initialTaskId);
   const [currentGame, setCurrentGame] = useState(editing?.game);
   const [lastSubmitted, setLastSubmitted] = useState<string>();
+  const [analysisId, setAnalysisId] = useState<string>();
+  const [analysis, setAnalysis] = useState<Analysis>();
+  const [restoring, setRestoring] = useState(true);
+  const storageKey = ["create-analysis", storageScope, editing?.game, editing?.version, editing ? initialTaskId : undefined].join(":");
 
-  const input = { mode, idea, attachments: attachments.map((item) => ({
-    id: item.attachmentId ?? item.registration?.id, purpose: item.purpose,
+  const input = { idea: idea.trim(), attachments: attachments.map((item) => ({
+    id: item.attachmentId ?? item.registration?.id, purpose: item.purpose.trim(),
   })) };
-  const inputKey = JSON.stringify(input);
+  const inputKey = JSON.stringify({ ...input, targetGameId: currentGame ?? null });
   const hasInput = Boolean(idea.trim()) && attachments.every((item) => item.status === "ready");
-  const canSubmitMode = mode !== "custom" || allowCustom;
   const versionEndpoint = editing?.version && `/api/games/${editing.game}/versions/${editing.version}/generation`;
+  const activeAnalysis = analysis?.id === analysisId && analysis &&
+    JSON.stringify({
+      idea: analysis.input.idea, attachments: analysis.input.attachments.map(({ id, purpose }) => ({ id, purpose })),
+      targetGameId: analysis.targetGameId,
+    }) === inputKey ? analysis : undefined;
+  const canSubmit = activeAnalysis?.status === "ready" && !activeAnalysis.blocked && !activeAnalysis.taskId;
 
-  async function submit(action: "generate" | "save" | "regenerate") {
-    if (submitting || (action !== "regenerate" && !hasInput) ||
-        (action === "generate" && (!canSubmitMode || lastSubmitted === inputKey))) return;
-    const serialized = action === "regenerate" ? action : inputKey;
+  useEffect(() => {
+    const controller = new AbortController();
+    const id = sessionStorage.getItem(storageKey);
+    if (!id) {
+      setRestoring(false);
+      return;
+    }
+    async function restore() {
+      try {
+        const response = await fetch(`/api/gameplay-analyses?id=${encodeURIComponent(id!)}`, { signal: controller.signal });
+        if (!response.ok) return;
+        const result: Analysis = await response.json();
+        if (controller.signal.aborted) return;
+        setIdea(result.input.idea);
+        setAttachments(draftAttachments(result.input));
+        setCurrentGame(result.targetGameId ?? undefined);
+        setAnalysisId(result.id);
+        setAnalysis(result);
+        if (result.taskId) setTaskId(result.taskId);
+      } catch {
+        // Draft inputs from the page are available if the analysis cannot be restored.
+      } finally {
+        if (!controller.signal.aborted) setRestoring(false);
+      }
+    }
+    void restore();
+    return () => controller.abort();
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!analysisId || restoring) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const response = await fetch(`/api/gameplay-analyses?id=${encodeURIComponent(analysisId!)}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Analysis unavailable.");
+        const result: Analysis = await response.json();
+        if (controller.signal.aborted) return;
+        setAnalysis(result);
+        setSubmissionMessage((message) => message === "暂时无法读取玩法分析，正在重试。" ? "" : message);
+        if (result.status !== "pending" && result.status !== "needs_review") return;
+      } catch {
+        if (controller.signal.aborted) return;
+        setSubmissionMessage("暂时无法读取玩法分析，正在重试。");
+      }
+      timer = setTimeout(poll, 2_000);
+    }
+    void poll();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [analysisId, restoring]);
+
+  function invalidateAnalysis() {
+    setAnalysisId(undefined);
+    setAnalysis(undefined);
+    setLastSubmitted(undefined);
+    sessionStorage.removeItem(storageKey);
+  }
+
+  async function analyze() {
+    if (submitting || !hasInput) return;
+    setSubmitting(true);
+    setSubmissionMessage("");
+    try {
+      const response = await fetch("/api/gameplay-analyses", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: inputKey,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setSubmissionMessage(errors[result.error] ?? "暂时无法分析玩法，请重试。");
+        return;
+      }
+      setAnalysisId(result.id);
+      sessionStorage.setItem(storageKey, result.id);
+    } catch {
+      setSubmissionMessage("暂时无法分析玩法，请重试。");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function submit(action: "generate" | "save") {
+    if (submitting || !hasInput || (action === "generate" && (!canSubmit || lastSubmitted === inputKey))) return;
+    const serialized = JSON.stringify([action, inputKey, analysisId]);
     if (submission.current?.input !== serialized) {
       submission.current = { input: serialized, key: crypto.randomUUID() };
     }
@@ -79,8 +176,7 @@ export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: 
       const endpoint = action === "generate" ?
         (currentGame ? `/api/games/${currentGame}/generation-tasks` : "/api/generation-tasks") : versionEndpoint!;
       const payload = action === "save" ? { action, draft: input } :
-        action === "regenerate" ? { action, idempotencyKey: submission.current.key } :
-          { ...input, idempotencyKey: submission.current.key };
+        { ...input, analysisId, idempotencyKey: submission.current.key };
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -101,7 +197,7 @@ export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: 
       }
       submission.current = undefined;
       setCurrentGame(result.gameId);
-      if (action === "generate") setLastSubmitted(inputKey);
+      setLastSubmitted(JSON.stringify({ ...input, targetGameId: result.gameId }));
       setTaskId(result.taskId);
       setSubmissionMessage("任务已加入生成队列。");
     } catch {
@@ -178,29 +274,34 @@ export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: 
       additions.push({ file, name: file.name, key: crypto.randomUUID(), purpose: "", status: "uploading" });
     }
     setSelectionError(Array.from(problems).join(" "));
+    if (additions.length) invalidateAnalysis();
     setAttachments((items) => [...items, ...additions]);
     additions.forEach((item) => void upload(item));
     event.target.value = "";
   }
 
   function remove(key: string) {
+    invalidateAnalysis();
     controllers.current.get(key)?.abort();
     setAttachments((items) => items.filter((item) => item.key !== key));
+  }
+
+  function restoreOriginal() {
+    if (!editing?.originalDraft) return;
+    for (const controller of controllers.current.values()) controller.abort();
+    invalidateAnalysis();
+    setIdea(editing.originalDraft.idea);
+    setAttachments(draftAttachments(editing.originalDraft));
+    setSubmissionMessage("已恢复版本原输入，可以分析玩法后生成。");
   }
 
   return (
     <div className="split">
     <section aria-labelledby="create-composer-title" className="panel stack">
       <h2 id="create-composer-title">游戏创意</h2>
-      {(allowCustom || originalMode === "custom") && <label className="field">生成方式
-        <select value={mode} disabled={submitting} onChange={(event) => setMode(generationModeSchema.parse(event.target.value))}>
-          <option value="preset">预设玩法</option>
-          <option value="custom" disabled={!allowCustom}>自定义玩法</option>
-        </select>
-      </label>}
-      {!canSubmitMode && <p className="notice">当前账号暂不可提交自定义玩法，可切换到预设玩法。</p>}
       <label className="field"><span className="sr-only">游戏创意</span>
-        <textarea id="game-idea" aria-describedby="game-idea-hint" value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
+        <textarea id="game-idea" aria-describedby="game-idea-hint" value={idea} maxLength={4000} disabled={submitting || restoring}
+          onChange={(event) => { invalidateAnalysis(); setIdea(event.target.value); }}
           rows={5} placeholder="例如：在冰洞里跳过两个缺口，击败守卫，拾取星核并抵达出口。" />
       </label>
       <p id="game-idea-hint" className="meta">默认使用像素风。描述横版跳跃的场景、缺口和守卫，平台会安排跟随镜头和角色动作。</p>
@@ -214,27 +315,49 @@ export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: 
               <div className={styles.attachmentHeading}><strong>{item.name}</strong>
               <p className={`badge ${item.status === "ready" ? "badge-success" : item.status === "error" ? "badge-danger" : ""}`} role="status">{item.status === "ready" ? "已上传" : item.status === "uploading" ? "上传中…" : item.error}</p></div>
               <label className="field">附件用途
-                <input value={item.purpose} maxLength={250} disabled={submitting}
-                  onChange={(event) => patch(item.key, { purpose: event.target.value })} />
+                <input value={item.purpose} maxLength={250} disabled={submitting || restoring}
+                  onChange={(event) => { invalidateAnalysis(); patch(item.key, { purpose: event.target.value }); }} />
               </label>
               <div className="actions">{item.status === "error" && item.file && <button type="button" onClick={() => void upload(item)}>重试</button>}
-              <button type="button" disabled={submitting} onClick={() => remove(item.key)}>移除</button></div>
+              <button type="button" disabled={submitting || restoring} onClick={() => remove(item.key)}>移除</button></div>
             </li>
           ))}
         </ul>
       )}
       <label className="field">添加附件
-        <input aria-describedby="attachment-limits" type="file" accept={accept} multiple disabled={submitting} onChange={addFiles} />
+        <input aria-describedby="attachment-limits" type="file" accept={accept} multiple disabled={submitting || restoring} onChange={addFiles} />
       </label>
       <p className="meta" id="attachment-limits">最多 {maxAttachments} 个附件。TXT、MD、PDF、PNG、JPEG、WebP 最大 10 MiB，MP4 最大 30 MiB。</p>
       <p className="meta">每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
+      {analysisId && !analysis && <p role="status">正在分析玩法…</p>}
+      {activeAnalysis?.status === "pending" && <p role="status">正在审核和分析玩法…</p>}
+      {activeAnalysis?.status === "needs_review" && <p className="notice" role="status">等待人工审核。审核通过后会继续分析。</p>}
+      {activeAnalysis?.status === "rejected" && <p className="notice" role="status">输入未通过内容审核。修改创意或附件后可再次分析。</p>}
+      {activeAnalysis?.status === "failed" && <p className="notice" role="status">玩法分析暂时失败，可以重新分析。</p>}
+      {activeAnalysis?.spec && <div className="stack">
+        <h3>玩法分析</h3>
+        <p>{activeAnalysis.spec.title} · {activeAnalysis.spec.ending.mode === "endless" ? "无尽玩法" : "有通关条件"}</p>
+        <ul>
+          {activeAnalysis.spec.rules.map(({ id, transition }) => <li key={id}>{transition.trigger} → {transition.to}</li>)}
+          <li>{activeAnalysis.spec.ending.acceptance.expected}</li>
+        </ul>
+        {activeAnalysis.route?.mode === "preset" && <p className="badge">预设玩法</p>}
+        {activeAnalysis.route?.mode === "custom" && <p className="badge">自定义玩法</p>}
+        {activeAnalysis.blocked === "custom_generation_unavailable" && <p className="notice">这些规则需要自定义玩法。当前账号暂未开放此能力。</p>}
+        {activeAnalysis.blocked === "unsupported" && <p className="notice">当前支持单人 2D 游戏。</p>}
+        {activeAnalysis.spec.questions.map(({ text }) => <p className="notice" key={text}>{text}</p>)}
+      </div>}
       <div className={`actions ${styles.composerActions}`}>
-      <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput || !canSubmitMode || lastSubmitted === inputKey}>
-        {submitting ? "提交中…" : lastSubmitted === inputKey ? "已提交" : currentGame ? "用编辑内容生成" : "生成游戏"}
-      </button>
+      {canSubmit ? <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || restoring || lastSubmitted === inputKey}>
+        {submitting ? "提交中…" : "生成游戏"}
+      </button> : <button className="btn-primary" type="button" onClick={() => void analyze()} disabled={submitting || restoring || !hasInput ||
+        lastSubmitted === inputKey || Boolean(analysisId && !analysis) ||
+        Boolean(activeAnalysis && activeAnalysis.status !== "failed" && !activeAnalysis.taskId)}>
+        {lastSubmitted === inputKey || activeAnalysis?.taskId ? "已提交" : "分析玩法"}
+      </button>}
       {versionEndpoint && <>
         <button type="button" disabled={submitting || !hasInput} onClick={() => void submit("save")}>保存草稿</button>
-        <button type="button" disabled={submitting} onClick={() => void submit("regenerate")}>按原输入重新生成</button>
+        <button type="button" disabled={submitting || restoring} onClick={restoreOriginal}>恢复原输入</button>
       </>}
       </div>
       {submissionMessage && <p className="notice" role="status">{submissionMessage}</p>}

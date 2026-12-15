@@ -20,7 +20,8 @@ export async function versionInput(userId: string, gameId: string, versionId: st
   const original = generationSnapshotSchema.safeParse(row.original).data;
   if (!original || original.mode !== row.mode || original.protocolVersion !== row.protocolVersion) return undefined;
   const draft = versionInputSchema.safeParse(row.draft).data ?? original;
-  return { original, draft: await nameAttachments(userId, draft) };
+  const [namedDraft, namedOriginal] = await Promise.all([nameAttachments(userId, draft), nameAttachments(userId, original)]);
+  return { original, draft: namedDraft, originalDraft: namedOriginal };
 }
 
 async function nameAttachments(userId: string, input: z.infer<typeof versionInputSchema>) {

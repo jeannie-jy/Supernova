@@ -1,14 +1,16 @@
 import { and, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { fromDrizzle, type PgBoss } from "pg-boss";
 import { z } from "zod";
-import { generationDraftInputSchema, generationSnapshotSchema, protocolForMode } from "@supernova/shared";
+import { gameplayInputSchema, generationSnapshotSchema, protocolForMode } from "@supernova/shared";
 import { db } from "../db";
-import { games, generationAttempts, generationTasks, moderationActions, uploads, users } from "../db/schema";
+import { gameplayAnalyses, games, generationAttempts, generationTasks, inputReviews, moderationActions, users } from "../db/schema";
 import { createGenerationBoss, generationQueue } from "./queue";
 import { customGenerationAllowed } from "./custom-access";
+import { confirmGameplayAnalysis } from "./gameplay-analysis";
 
-export const generationInputSchema = generationDraftInputSchema.extend({
+export const generationInputSchema = gameplayInputSchema.strict().extend({
   idempotencyKey: z.uuid(),
+  analysisId: z.uuid(),
 });
 
 function configuredLimit(value: string | undefined, fallback: number) {
@@ -86,11 +88,7 @@ export function getBoss() {
 export async function submitGeneration(
   userId: string, input: z.infer<typeof generationInputSchema>, gameId?: string,
 ) {
-  const { idempotencyKey, ...draft } = input;
-  if (draft.mode === "custom" && !customGenerationAllowed(userId)) {
-    return { error: "custom_generation_unavailable" } as const;
-  }
-  const snapshot = { ...draft, protocolVersion: protocolForMode(draft.mode) };
+  const { idempotencyKey, analysisId, ...draft } = input;
   const boss = await getBoss();
   const { daily, concurrent } = generationLimits();
   const midnight = new Date();
@@ -110,10 +108,21 @@ export async function submitGeneration(
     )).where(and(eq(generationTasks.submittedBy, userId), eq(generationTasks.idempotencyKey, idempotencyKey)));
     if (previous) {
       const original = generationSnapshotSchema.safeParse(previous.input);
-      if (!original.success || JSON.stringify(original.data) !== JSON.stringify(snapshot) ||
+      if (!original.success || original.data.gameplay?.analysisId !== analysisId ||
+          original.data.idea !== draft.idea || JSON.stringify(original.data.attachments) !== JSON.stringify(draft.attachments) ||
           (gameId && previous.gameId !== gameId)) return { error: "idempotency_conflict" } as const;
       return { taskId: previous.taskId, gameId: previous.gameId, attemptId: previous.attemptId };
     }
+    const confirmed = await confirmGameplayAnalysis(tx, userId, analysisId, draft, gameId);
+    if (confirmed.error) return { error: confirmed.error } as const;
+    const { gameplay, mode } = confirmed;
+    if (confirmed.taskId) {
+      const [existing] = await tx.select({ taskId: generationTasks.id, gameId: generationTasks.gameId, attemptId: generationAttempts.id })
+        .from(generationTasks).innerJoin(generationAttempts, and(eq(generationAttempts.taskId, generationTasks.id),
+          eq(generationAttempts.attemptNo, 1))).where(eq(generationTasks.id, confirmed.taskId));
+      return existing;
+    }
+    const snapshot = { ...draft, mode, gameplay, protocolVersion: protocolForMode(mode) };
 
     const [usage] = await tx.select({
       daily: count(sql`case when ${generationTasks.createdAt} >= ${midnight.toISOString()}::timestamptz then 1 end`),
@@ -123,19 +132,11 @@ export async function submitGeneration(
     }).from(generationTasks).where(and(eq(generationTasks.submittedBy, userId), sql`(
       ${gte(generationTasks.createdAt, midnight)} or ${inArray(generationTasks.status, ["pending", "running"])}
     )`));
-    if (usage.daily >= daily || (draft.mode === "custom" && usage.customDaily >= customLimits().daily)) {
+    if (usage.daily >= daily || (mode === "custom" && usage.customDaily >= customLimits().daily)) {
       return { error: "daily_limit", retryAt: nextDay.toISOString() } as const;
     }
-    if (usage.active >= concurrent || (draft.mode === "custom" && usage.customActive >= customLimits().concurrent)) {
+    if (usage.active >= concurrent || (mode === "custom" && usage.customActive >= customLimits().concurrent)) {
       return { error: "concurrent_limit" } as const;
-    }
-
-    if (snapshot.attachments.length) {
-      const owned = await tx.select({ id: uploads.id }).from(uploads).where(and(
-        eq(uploads.userId, userId), eq(uploads.status, "ready"),
-        inArray(uploads.id, snapshot.attachments.map(({ id }) => id)),
-      )).for("share");
-      if (owned.length !== snapshot.attachments.length) return { error: "invalid_attachments" } as const;
     }
 
     let targetId = gameId;
@@ -155,6 +156,8 @@ export async function submitGeneration(
     const [attempt] = await tx.insert(generationAttempts).values({
       taskId: task.id, attemptNo: 1,
     }).returning({ id: generationAttempts.id });
+    await tx.update(gameplayAnalyses).set({ taskId: task.id }).where(eq(gameplayAnalyses.id, analysisId));
+    await tx.insert(inputReviews).values({ attemptId: attempt.id, decision: "allowed", reasonCode: "gameplay_analysis" });
     const jobId = await boss.send(generationQueue, { attemptId: attempt.id }, {
       id: attempt.id, db: fromDrizzle(tx, sql), retryLimit: 3, retryDelay: 15, retryBackoff: true,
     });

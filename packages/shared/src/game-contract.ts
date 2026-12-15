@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { generationProtocolSchema } from "./generation-input.js";
+import { platformPaletteSchema } from "./platform-palette.js";
+
+export { platformPaletteSchema } from "./platform-palette.js";
 
 const assetId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
@@ -55,7 +58,6 @@ export const manifestSchema = z.strictObject({
 
 const sprite = position.extend({ assetId: assetId.optional() });
 const rectangle = position.extend(dimensions);
-export const platformPaletteSchema = z.enum(["forest", "ice", "desert", "space"]);
 const base = {
   schemaVersion: z.literal(1),
   world: z.strictObject(dimensions),

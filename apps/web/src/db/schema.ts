@@ -17,6 +17,28 @@ export const users = pgTable(
   (table) => [unique("users_email_unique").on(table.email)],
 );
 
+export const gameplayAnalyses = pgTable("gameplay_analyses", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  targetGameId: uuid("target_game_id").references(() => games.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id").unique().references(() => generationTasks.id, { onDelete: "cascade" }),
+  input: jsonb("input").notNull(),
+  attachments: jsonb("attachments").notNull(),
+  inputDigest: text("input_digest").notNull(),
+  capabilityVersion: integer("capability_version").notNull(),
+  status: text("status").notNull().default("pending"),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  runId: uuid("run_id"),
+  modelCalls: integer("model_calls").notNull().default(0),
+  spec: jsonb("spec"),
+  specDigest: text("spec_digest"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("gameplay_analyses_user_created_idx").on(table.userId, table.createdAt),
+  index("gameplay_analyses_status_created_idx").on(table.status, table.createdAt),
+  check("gameplay_analyses_status_check", sql`${table.status} in ('pending','needs_review','rejected','failed','ready')`),
+]);
+
 export const passwordCredentials = pgTable("password_credentials", {
   userId: uuid("user_id")
     .primaryKey()
@@ -304,7 +326,8 @@ export const generationStageResults = pgTable("generation_stage_results", {
 
 export const agentUsage = pgTable("agent_usage", {
   id: uuid("id").primaryKey(),
-  attemptId: uuid("attempt_id").notNull().references(() => generationAttempts.id, { onDelete: "cascade" }),
+  attemptId: uuid("attempt_id").references(() => generationAttempts.id, { onDelete: "cascade" }),
+  analysisId: uuid("analysis_id").references(() => gameplayAnalyses.id, { onDelete: "cascade" }),
   stage: text("stage").notNull(),
   category: text("category").notNull(),
   model: text("model").notNull(),
@@ -318,4 +341,6 @@ export const agentUsage = pgTable("agent_usage", {
 }, (table) => [
   index("agent_usage_attempt_idx").on(table.attemptId),
   index("agent_usage_created_idx").on(table.createdAt),
+  index("agent_usage_analysis_idx").on(table.analysisId),
+  check("agent_usage_execution_check", sql`num_nonnulls(${table.attemptId}, ${table.analysisId}) = 1`),
 ]);
