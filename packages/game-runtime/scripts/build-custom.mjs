@@ -29,7 +29,8 @@ export async function buildCustomGame(files, maxBytes = 4 * 1024 * 1024) {
     const parsed = ts.createSourceFile(path, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
     function inspect(node) {
       const parentOption = ts.isIdentifier(node) && node.text === "parent" &&
-        (ts.isPropertyAccessExpression(node.parent) || ts.isPropertyAssignment(node.parent)) && node.parent.name === node;
+        (ts.isPropertyAccessExpression(node.parent) || ts.isPropertyAssignment(node.parent) ||
+          ts.isPropertySignature(node.parent)) && node.parent.name === node;
       if ((ts.isIdentifier(node) && blocked.has(node.text) &&
            !parentOption) ||
           node.kind === ts.SyntaxKind.ImportKeyword ||

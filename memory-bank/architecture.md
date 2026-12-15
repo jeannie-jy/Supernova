@@ -382,3 +382,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [提交和重试](../apps/web/src/generation/submit.ts) 在账号事务锁下统计通用及自定义任务额度。日限额按 UTC 计算，重试沿用原任务并占用在途额度。
 - [生成消费者](../apps/worker/src/generation-consumer.ts) 将输入协议传给 [调用账本](../apps/worker/src/model-budget.ts)。账本在同一事务中验证租约、扣取尝试额度并登记调用。
 - [成本查询](../apps/web/src/generation/cost.ts) 为 [治理页](../apps/web/app/admin/page.tsx) 提供按模式、任务和尝试阶段的聚合。[成本脚本](../apps/worker/scripts/measure-generation-cost.mjs) 按币种计算实际样本费用及每次成功估价，并从阶段事件计算构建和试玩时长。可在 [Compose](../compose.yaml) 和 [环境变量示例](../.env.example) 中查阅配置入口。
+
+## 第 68 步联调修正
+
+- [自定义编译](../packages/game-runtime/scripts/build-custom.mjs) 接受宿主类型定义中的无运行时属性签名。[源码 Agent](../apps/worker/src/custom-game-generation.ts) 明确平台宿主类型和可断言的界面文本要求。
+- [策划节点](../apps/worker/src/custom-game-planning.ts) 要求每项验收可以从初始状态用普通按键到达。[测试节点](../apps/worker/src/custom-game-test.ts) 针对 Sol 使用低推理强度生成浏览器检查。
