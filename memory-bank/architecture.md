@@ -344,6 +344,10 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - [输入恢复](../apps/web/src/generation/version-input.ts) 比对原始快照与版本协议，加载对应草稿。[版本生成路由](../apps/web/app/api/games/%5BgameId%5D/versions/%5BversionId%5D/generation/route.ts) 从冻结输入重投任务。[作品历史](../apps/web/app/my-games/page.tsx) 展示版本生成方式和当前公开状态。
 
+## 第 65 步自定义版本审核
+
+- [试玩执行器](../infra/game-check/custom-browser.mjs) 截取通过断言的通关画面，[测试节点](../apps/worker/src/custom-game-test.ts) 在私有区保存其摘要和对象。[发布消费者](../apps/worker/src/publication-consumer.ts) 在自动和人工批准前验证版本证据及资源完整性，并在自动路径审核截图。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

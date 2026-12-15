@@ -26,7 +26,7 @@ async function verifyCustom(input) {
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       output += chunk;
-      if (output.length > 1_000_000 && child.pid) {
+      if (output.length > 4_000_000 && child.pid) {
         try { process.kill(-child.pid, "SIGKILL"); } catch {}
       }
     });

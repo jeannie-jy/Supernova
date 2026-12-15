@@ -75,6 +75,7 @@ try {
   let ruleId;
   try {
     await startFresh();
+    let screenshot;
     if (specification) {
       for (const [index, testCase] of specification.cases.entries()) {
         ruleId = testCase.ruleId;
@@ -91,10 +92,11 @@ try {
             await page.waitForFunction((result) => (globalThis.fixture.result ?? "playing") === result,
               step.result, { timeout: 1200 });
           }
+          if (step.result === "won" && !screenshot) screenshot = await page.locator("iframe").screenshot({ timeout: 2000, type: "png" });
         }
       }
     }
-    process.stdout.write(JSON.stringify({ passed: true, reason: null }));
+    process.stdout.write(JSON.stringify({ passed: true, reason: null, screenshot: screenshot?.toString("base64") }));
   } catch (error) {
     process.stdout.write(JSON.stringify({
       passed: false, reason: error.message === "ended_at_start" ? "ended_at_start" : "custom_expectation_failed", ruleId,

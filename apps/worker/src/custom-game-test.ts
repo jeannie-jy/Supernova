@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { customGameChecks, customGamePlanSchema } from "@supernova/shared";
 import type OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
@@ -16,10 +17,13 @@ const verification = z.object({
   reason: z.enum(["ended_at_start", "custom_expectation_failed", "browser_test_failed", "load"]).nullable(),
   ruleId: z.string().max(40).optional(),
 });
+const screenshotDigest = z.string().regex(/^[a-f0-9]{64}$/);
+export const customScreenshotKey = (attemptId: string, digest: string) => `private/custom-screenshot/${attemptId}/${digest}.png`;
 export const savedCustomVerification = z.object({
   result: verification.optional(),
   feedback: z.string().max(400).optional(),
   bundleSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  screenshotSha256: screenshotDigest.optional(),
 });
 const buildFeedback = {
   dependencies: "Use only Phaser or relative imports to the submitted files.",
@@ -75,9 +79,19 @@ export function customGameTestStage(pool: Pool, store: ObjectStore, client: Open
       body: JSON.stringify({ bundle, checks, assets }), signal,
     });
     if (!tested.ok) throw new Error("Custom game test service unavailable.");
-    const result = verification.parse(await tested.json());
+    const { screenshot, ...result } = verification.extend({ screenshot: z.string().max(4_000_000).optional() }).parse(await tested.json());
+    let screenshotSha256;
+    if (result.passed) {
+      if (!screenshot) throw new Error("Custom game verification screenshot unavailable.");
+      const bytes = Buffer.from(screenshot, "base64");
+      if (bytes.length > 3_000_000 || !bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) {
+        throw new Error("Custom game verification screenshot invalid.");
+      }
+      screenshotSha256 = createHash("sha256").update(bytes).digest("hex");
+      await store.putIfAbsent(customScreenshotKey(attemptId, screenshotSha256), bytes, "image/png");
+    }
     const failedRule = spec.plan.acceptance.find(({ ruleId }) => ruleId === result.ruleId);
-    return complete({ result, bundleSha256: build.sha256, feedback: result.passed ? undefined :
+    return complete({ result, bundleSha256: build.sha256, screenshotSha256, feedback: result.passed ? undefined :
       failedRule ? `Fix the failed gameplay expectation: ${failedRule.expected}` :
         "Fix the browser startup and show the initial playable state before reporting a result." });
   };

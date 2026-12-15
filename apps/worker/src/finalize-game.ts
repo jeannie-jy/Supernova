@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { buildGeneratedGame, packVerifiedCustomGame } from "./game-build.js";
+import { savedCustomVerification } from "./custom-game-test.js";
 import { recordGenerationEvent } from "./generation-events.js";
 import { withTransaction } from "./generation-lease.js";
 import type { WorkflowStage } from "./generation-workflow.js";
@@ -28,6 +29,8 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
     try {
       const pack = custom ? packVerifiedCustomGame : buildGeneratedGame;
       const candidate = await pack(pool, store, attemptId, directory, revision);
+      const evidence = custom ? await readStageResult(pool, attemptId, "test_game", savedCustomVerification, revision) : undefined;
+      if (custom && !evidence?.screenshotSha256) throw new Error("Custom game verification screenshot is required.");
       const { manifest, manifestHash, manifestObjectKey } = await uploadVersion(directory, store, candidate.gameId);
       signal?.throwIfAborted();
       await withTransaction(pool, async (tx) => {
@@ -50,7 +53,10 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
           attemptId, manifest.gameId, manifestObjectKey, manifestHash,
           JSON.stringify([manifest.entry, ...manifest.assets]), manifest.runtime.protocolVersion,
           custom ? "custom" : "preset",
-          custom ? JSON.stringify({ revision, manifestSha256: manifestHash, bundleSha256: manifest.entry.sha256 }) : null,
+          custom ? JSON.stringify({
+            revision, manifestSha256: manifestHash, bundleSha256: manifest.entry.sha256,
+            screenshotSha256: evidence?.screenshotSha256,
+          }) : null,
         ]);
         const recorded = await recordGenerationEvent(tx, attemptId, leaseGeneration, { stage, kind: "completed" });
         if (!recorded) throw new Error("Generation lease expired.");
