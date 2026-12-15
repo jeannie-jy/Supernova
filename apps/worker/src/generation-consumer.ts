@@ -73,7 +73,9 @@ export async function startGenerationConsumer(
           }
           if (stage === "register_version" && await registeredAttempt(pool, id)) return decision;
           const recorded = await withTransaction(pool, (tx) => recordGenerationEvent(
-            tx, id, claim.lease_generation, { stage, kind: "completed" },
+            tx, id, claim.lease_generation, decision && typeof decision === "object"
+              ? { stage, kind: "repairing", failureCode: "invalid_artifact" }
+              : { stage, kind: "completed" },
           ));
           if (!recorded) throw new Error("Generation lease expired.");
           return decision;

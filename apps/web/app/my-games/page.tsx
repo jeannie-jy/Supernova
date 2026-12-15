@@ -213,6 +213,12 @@ export default async function MyGamesPage({ searchParams }: {
                     ? generationErrors[attempt.failureCode as keyof typeof generationErrors] : generationErrors.internal_error
                 }</p>}
                 {attempt.versionId && <p><Link href={`/preview/${detail.gameId}/${attempt.versionId}`}>预览版本 {attempt.versionNo}</Link></p>}
+                {attempt.events.length > 0 && <details>
+                  <summary>近期执行日志</summary>
+                  <ol>{attempt.events.map((event) => <li key={event.seq}>
+                    {event.stage} · {event.kind}{event.summary && <> · {event.summary}</>}
+                  </li>)}</ol>
+                </details>}
               </li>
             ))}
           </ol>

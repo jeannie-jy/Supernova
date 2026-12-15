@@ -13,6 +13,7 @@ export const generationStages = {
 export const generationEventLabels = {
   started: "开始",
   completed: "完成",
+  repairing: "准备修复",
   failed: "失败",
 } as const;
 

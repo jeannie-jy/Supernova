@@ -1,8 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
-import { generationSnapshotSchema } from "@supernova/shared";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { generationErrors, generationEventLabels, generationSnapshotSchema, generationStages } from "@supernova/shared";
 import { z } from "zod";
 import { db } from "../db";
-import { games, gameVersions, generationAttempts, generationStatus, generationTasks } from "../db/schema";
+import { agentEvents, games, gameVersions, generationAttempts, generationStatus, generationTasks } from "../db/schema";
 
 export const historyStatus = z.enum(generationStatus.enumValues);
 const metadata = z.object({ title: z.string().trim().min(1).optional() });
@@ -43,13 +43,30 @@ export async function generationHistory(userId: string, filters: {
       versionId: gameVersions.id, versionNo: gameVersions.versionNo,
     }).from(generationAttempts).leftJoin(gameVersions, eq(generationAttempts.id, gameVersions.attemptId))
       .where(eq(generationAttempts.taskId, task.id)).orderBy(desc(generationAttempts.attemptNo)) : [];
+    const recent = tx.select({ seq: agentEvents.seq, stage: agentEvents.stage, kind: agentEvents.kind,
+      failureCode: agentEvents.failureCode }).from(agentEvents)
+      .where(eq(agentEvents.attemptId, generationAttempts.id)).orderBy(desc(agentEvents.seq)).limit(10).as("recent");
+    const events = task ? await tx.select({ attemptId: generationAttempts.id, seq: recent.seq,
+      stage: recent.stage, kind: recent.kind, failureCode: recent.failureCode }).from(generationAttempts)
+      .innerJoinLateral(recent, sql`true`).where(eq(generationAttempts.taskId, task.id))
+      .orderBy(desc(generationAttempts.attemptNo), recent.seq) : [];
+    const safeEvents = events.flatMap(({ attemptId, seq, stage, kind, failureCode }) =>
+      Object.hasOwn(generationStages, stage) && Object.hasOwn(generationEventLabels, kind) ? [{
+        attemptId, seq,
+        stage: generationStages[stage as keyof typeof generationStages],
+        kind: generationEventLabels[kind as keyof typeof generationEventLabels],
+        summary: failureCode && Object.hasOwn(generationErrors, failureCode)
+          ? generationErrors[failureCode as keyof typeof generationErrors] : undefined,
+      }] : []);
     return {
       works: works.map((work) => ({
         id: work.id, title: metadata.safeParse(work.metadata).data?.title ?? `草稿 ${work.id.slice(0, 8)}`,
       })),
       tasks: rows.slice(0, pageSize),
       hasNext: rows.length > pageSize,
-      detail: task ? { id: task.id, gameId: task.gameId, snapshot: generationSnapshotSchema.safeParse(task.input).data, attempts } : undefined,
+      detail: task ? { id: task.id, gameId: task.gameId, snapshot: generationSnapshotSchema.safeParse(task.input).data,
+        attempts: attempts.map((attempt) => ({ ...attempt, events: safeEvents.filter((event) => event.attemptId === attempt.id) })),
+      } : undefined,
     };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }

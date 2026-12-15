@@ -69,6 +69,11 @@ export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () =>
     setRetryError("");
     try {
       const response = await fetch(`/api/generation-tasks/${taskId}/retry`, { method: "POST" });
+      if (response.status === 403 && (await response.json().catch(() => null))?.error === "custom_generation_unavailable") {
+        setRetrying(undefined);
+        setRetryError("当前账号暂不可重试自定义玩法。");
+        return;
+      }
       if (!response.ok) throw new Error("Retry failed");
     } catch {
       setRetrying(undefined);
