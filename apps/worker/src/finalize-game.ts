@@ -12,7 +12,9 @@ import { readStageResult } from "./stage-results.js";
 import { uploadVersion, type ObjectStore } from "./version-artifacts.js";
 import { frozenGameplay } from "./frozen-gameplay.js";
 
-const approved = z.object({ result: z.object({ passed: z.boolean() }) });
+const approved = z.object({
+  result: z.object({ passed: z.boolean(), screenshotSha256: z.string().regex(/^[a-f0-9]{64}$/).optional() }),
+});
 
 export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage {
   return async (stage, attemptId, signal, leaseGeneration, context) => {
@@ -20,9 +22,11 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
     const revision = context?.revision ?? 0;
     const custom = context?.protocolVersion === 2;
     const gameplay = frozenGameplay.getStore();
+    let screenshotSha256: string | undefined;
     if (!custom) {
       const test = await readStageResult(pool, attemptId, "test_game", approved, revision);
       if (!test?.result.passed) throw new Error("Game verification is required.");
+      screenshotSha256 = test.result.screenshotSha256;
     }
     const { rows: [existing] } = await pool.query("select id from game_versions where attempt_id = $1", [attemptId]);
     if (existing) return;
@@ -32,7 +36,8 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
       const pack = custom ? packVerifiedCustomGame : buildGeneratedGame;
       const candidate = await pack(pool, store, attemptId, directory, revision);
       const evidence = custom ? await readStageResult(pool, attemptId, "test_game", savedCustomVerification, revision) : undefined;
-      if (custom && !evidence?.screenshotSha256) throw new Error("Custom game verification screenshot is required.");
+      screenshotSha256 ??= evidence?.screenshotSha256;
+      if ((custom || gameplay) && !screenshotSha256) throw new Error("Game verification screenshot is required.");
       const { manifest, manifestHash, manifestObjectKey } = await uploadVersion(directory, store, candidate.gameId);
       signal?.throwIfAborted();
       await withTransaction(pool, async (tx) => {
@@ -57,7 +62,8 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
           custom ? "custom" : "preset",
           custom || gameplay ? JSON.stringify({
             revision, manifestSha256: manifestHash, bundleSha256: manifest.entry.sha256,
-            screenshotSha256: evidence?.screenshotSha256,
+            screenshotSha256,
+            endingMode: gameplay?.spec.ending.mode,
             gameplaySha256: gameplay?.sha256,
           }) : null,
         ]);

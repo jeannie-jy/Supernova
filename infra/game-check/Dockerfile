@@ -11,6 +11,7 @@ RUN pnpm --filter @supernova/game-runtime... install --frozen-lockfile \
 WORKDIR /app
 COPY infra/game-check/server.mjs .
 COPY infra/game-check/custom-browser.mjs .
+COPY infra/game-check/snake-browser.mjs .
 COPY infra/runtime/public /runtime
 USER pwuser
 CMD ["node", "server.mjs"]

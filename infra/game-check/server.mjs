@@ -127,7 +127,7 @@ async function verifyBrowser({ entry, assets, rules, plan }) {
     } else {
       return "game_mode_mismatch";
     }
-    return null;
+    return { screenshot: (await page.locator("#game").screenshot({ type: "png" })).toString("base64") };
   } finally {
     await browser.close();
   }
@@ -176,12 +176,16 @@ async function verifyPixelPlatformer(page, rules) {
     }
     await page.waitForFunction(() => globalThis.fixture.result === "won");
     await page.keyboard.up("ArrowRight");
+    const screenshot = (await page.locator("#game").screenshot({ type: "png" })).toString("base64");
     await page.keyboard.press("r");
     await page.waitForFunction((x) => {
       const scene = globalThis.fixture.game.scene.getAt(0);
       return Math.abs(scene.player.x - x) < 3 && !scene.hasCore && !scene.ended;
     }, rules.player.x);
-    return null;
+    await page.evaluate(() => { globalThis.fixture.result = null; });
+    await page.keyboard.down("ArrowRight");
+    await page.waitForFunction(() => globalThis.fixture.result === "lost", undefined, { timeout: 4000 });
+    return { screenshot };
   } catch {
     return "platform_not_reachable";
   } finally {
@@ -218,7 +222,7 @@ createServer({ requestTimeout: 15_000 }, async (request, response) => {
         }, 18_000);
       }),
     ]);
-    reply(200, { passed: reason === null, reason });
+    reply(200, typeof reason === "object" ? { passed: true, reason: null, ...reason } : { passed: false, reason });
   } catch {
     reply(200, { passed: false, reason: "browser_test_failed" });
   } finally {

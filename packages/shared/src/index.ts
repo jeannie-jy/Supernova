@@ -26,6 +26,7 @@ export { customGamePlanSchema, customPlanFromGameplay, validateCustomGamePlan, t
 export { customGameChecks, missingGameplayChecks } from "./custom-game-checks.js";
 export { gameplaySpecSchema, validateGameplaySources, type GameplaySpec, type GameplayAttachment } from "./gameplay-spec.js";
 export { matchGameplayPreset, presetCapabilities, presetCapabilityVersion, type GameplayRoute, type PresetName } from "./preset-capabilities.js";
+export { snakeVerification } from "./snake-verification.js";
 export {
   generationDraftInputSchema, generationModeSchema, generationProtocolSchema, generationSnapshotSchema,
   frozenGameplaySchema, gameplayInputSchema, gameplayAnalysisQueue, gameplayAnalysisStatus,

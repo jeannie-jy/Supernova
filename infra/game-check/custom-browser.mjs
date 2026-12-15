@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { customGameChecks } from "/workspace/packages/shared/dist/index.js";
+import { verifySnake } from "./snake-browser.mjs";
 
 const host = "http://127.0.0.1:18040";
 const runtime = "http://127.0.0.1:18041";
 const digest = (body) => createHash("sha256").update(body).digest("hex");
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
-const { bundle, assets = [], checks } = JSON.parse(Buffer.concat(chunks).toString());
+const { bundle, assets = [], checks, endingMode = "finite", snake } = JSON.parse(Buffer.concat(chunks).toString());
 const specification = checks === undefined ? undefined : customGameChecks.parse(checks);
 const entry = Buffer.from(bundle, "base64");
 const resources = assets.map(({ id, bytes, mediaType }) => ({
@@ -29,12 +30,13 @@ const browser = await chromium.launch({ args: ["--disable-dev-shm-usage", "--dis
 try {
   const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 900, height: 700 } });
   const page = await context.newPage();
+  if (snake) await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === host && url.pathname === "/") return route.fulfill({
       contentType: "text/html",
       body: `<!doctype html><script>
-        window.fixture = { ready: false, result: null, error: null };
+        window.fixture = { ready: false, result: null, error: null, score: 0 };
         window.addEventListener("load", () => {
           const channel = new MessageChannel();
           fixture.channel?.close();
@@ -46,6 +48,8 @@ try {
             if (data.nonce !== "checker") return;
             if (data.type === "ready") fixture.ready = true;
             if (data.type === "end") fixture.result = data.result;
+            if (data.type === "score" && Number.isFinite(data.score)) fixture.score = data.score;
+            if (data.type === "restart") { fixture.result = null; fixture.score = 0; }
             if (data.type === "error") fixture.error = data.reason ?? "load";
           };
           document.querySelector("iframe").contentWindow.postMessage(${JSON.stringify(start)}, "*", [channel.port2]);
@@ -62,8 +66,8 @@ try {
     return route.abort();
   });
   const state = () => page.evaluate(() => {
-    const { ready, result, error } = globalThis.fixture;
-    return { ready, result, error };
+    const { ready, result, error, score } = globalThis.fixture;
+    return { ready, result, error, score };
   });
   const frame = page.frameLocator("iframe");
   async function startFresh() {
@@ -75,31 +79,42 @@ try {
   let ruleId;
   try {
     await startFresh();
-    let screenshot;
+    const capture = () => page.locator("iframe").screenshot({ timeout: 2000, type: "png" });
+    const press = async (key, delay) => {
+      const browserKey = key.startsWith("Key") ? key.slice(3).toLowerCase() : key;
+      await frame.locator("body").evaluate((body) => { body.tabIndex = 0; body.focus(); });
+      await page.keyboard.press(browserKey, { delay });
+    };
+    let screenshot = snake ? await verifySnake({ page, frame, state, press, capture, snake }) : undefined;
     if (specification) {
+      if (snake) {
+        await page.clock.resume();
+        await startFresh();
+      }
       for (const [index, testCase] of specification.cases.entries()) {
         ruleId = testCase.ruleId;
         if (index) await startFresh();
         for (const step of testCase.steps) {
           if (step.action === "restart") await startFresh();
+          if (step.action === "wait") await page.waitForTimeout(step.waitMs);
           if (step.action === "press") {
-            const key = step.key.startsWith("Key") ? step.key.slice(3).toLowerCase() : step.key;
-            await frame.locator("body").evaluate((body) => { body.tabIndex = 0; body.focus(); });
-            for (let tap = 0; tap < step.repeats; tap++) await page.keyboard.press(key, { delay: 80 });
+            for (let tap = 0; tap < step.repeats; tap++) await press(step.key, 80);
           }
           if (step.text) await frame.locator("#game").getByText(step.text, { exact: true }).first().waitFor({ timeout: 1200 });
           if (step.result) {
             await page.waitForFunction((result) => (globalThis.fixture.result ?? "playing") === result,
               step.result, { timeout: 1200 });
           }
-          if (step.result === "won" && !screenshot) screenshot = await page.locator("iframe").screenshot({ timeout: 2000, type: "png" });
+          const evidenceState = endingMode === "endless" ? "playing" : "won";
+          if (step.result === evidenceState && !screenshot && (endingMode === "finite" || step.action === "wait")) screenshot = await capture();
         }
       }
     }
     process.stdout.write(JSON.stringify({ passed: true, reason: null, screenshot: screenshot?.toString("base64") }));
   } catch (error) {
     process.stdout.write(JSON.stringify({
-      passed: false, reason: error.message === "ended_at_start" ? "ended_at_start" : "custom_expectation_failed", ruleId,
+      passed: false, reason: error.message === "ended_at_start" ? "ended_at_start" : "custom_expectation_failed",
+      ruleId: error.ruleId ?? ruleId,
     }));
   }
 } finally {

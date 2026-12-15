@@ -18,7 +18,14 @@ const mechanic = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("guardian-core"), health: positiveInteger }),
   z.strictObject({ kind: z.literal("fixed-collectibles"), pointsEach: positiveInteger, count: positiveInteger.nullable() }),
   z.strictObject({ kind: z.literal("static-hazards") }),
-  z.strictObject({ kind: z.literal("grid-step"), intervalMs: positiveInteger }),
+  z.strictObject({
+    kind: z.literal("grid-step"), intervalMs: positiveInteger,
+    board: z.strictObject({
+      columns: z.int().min(4).max(64), rows: z.int().min(4).max(64),
+      head: z.tuple([positiveInteger, positiveInteger]),
+      firstFruit: z.tuple([positiveInteger, positiveInteger]),
+    }).optional(),
+  }),
   z.strictObject({ kind: z.literal("body-growth"), initialCells: positiveInteger, cellsPerFruit: positiveInteger }),
   z.strictObject({ kind: z.literal("fruit-respawn"), activeFruit: positiveInteger, location: z.enum(["empty-cell", "fixed"]) }),
   z.strictObject({ kind: z.literal("custom"), name: description }),

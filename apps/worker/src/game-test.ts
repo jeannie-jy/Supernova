@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import type { Pool } from "pg";
@@ -9,13 +10,15 @@ import { gamePlan } from "./game-planning.js";
 import type { WorkflowStage } from "./generation-workflow.js";
 import { readStageResult, saveStageResult } from "./stage-results.js";
 import type { ObjectStore } from "./version-artifacts.js";
+import { customScreenshotKey } from "./custom-game-test.js";
+import { frozenGameplay } from "./frozen-gameplay.js";
 
 const failure = z.enum([
   "ended_at_start", "score_target_unreachable", "won_before_target", "game_mode_mismatch", "browser_test_failed",
   "platform_not_reachable",
 ]);
 const result = z.discriminatedUnion("passed", [
-  z.object({ passed: z.literal(true), reason: z.null() }),
+  z.object({ passed: z.literal(true), reason: z.null(), screenshotSha256: z.string().regex(/^[a-f0-9]{64}$/).optional() }),
   z.object({ passed: z.literal(false), reason: failure }),
 ]);
 const repairs = {
@@ -40,7 +43,15 @@ export function gameTestStage(pool: Pool, store: ObjectStore, client: OpenAI | u
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) throw new Error("Game check service unavailable.");
-    return result.parse(await response.json());
+    const body: unknown = await response.json();
+    const verified = result.parse(body);
+    if (!verified.passed || !frozenGameplay.getStore()) return verified;
+    const { screenshot } = z.object({ screenshot: z.string().max(4_000_000) }).parse(body);
+    const bytes = Buffer.from(screenshot, "base64");
+    if (!bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) throw new Error("Preset verification screenshot invalid.");
+    const screenshotSha256 = createHash("sha256").update(bytes).digest("hex");
+    await store.putIfAbsent(customScreenshotKey(attemptId, screenshotSha256), bytes, "image/png");
+    return { ...verified, screenshotSha256 };
   }, client ? async (reason, signal) => {
     const response = await client.responses.parse({
       model: process.env.OPENAI_TEXT_MODEL || "gpt-4.1-mini",
