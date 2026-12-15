@@ -8,7 +8,7 @@ import { packGame } from "/workspace/packages/game-runtime/scripts/pack-game.mjs
 const maxBodyBytes = 40 * 1024 * 1024;
 const customBrowserTimeoutMs = 30_000;
 const origin = "http://game-check.invalid";
-const html = '<!doctype html><meta charset="utf-8"><div id="game"></div>';
+const html = '<!doctype html><meta charset="utf-8"><style>html,body,#game{width:100%;height:100%;margin:0}#game{display:flow-root}canvas{display:block}</style><div id="game"></div>';
 let busy = false;
 let customBusy = false;
 
@@ -68,6 +68,7 @@ async function verifyBrowser({ entry, assets, rules, plan }) {
   try {
     const context = await browser.newContext({ serviceWorkers: "block" });
     const page = await context.newPage();
+    await page.setViewportSize({ width: 850, height: 500 });
     const images = new Map(assets.map(({ id, png }) => ["/assets/" + id + ".png", png]));
     await context.route("**/*", async (route) => {
       const url = new URL(route.request().url());
@@ -111,6 +112,7 @@ async function verifyBrowser({ entry, assets, rules, plan }) {
       }
       await page.waitForFunction(() => globalThis.fixture.result === "won");
     } else if (plan.mode === "platformer" && rules.mode === "platformer") {
+      if (rules.pixelPalette) return await verifyPixelPlatformer(page, rules);
       await page.evaluate(({ x, y, width, height }) => {
         const scene = globalThis.fixture.game.scene.getAt(0);
         scene.player.body.reset(x + width / 2, y + height / 2);
@@ -128,6 +130,62 @@ async function verifyBrowser({ entry, assets, rules, plan }) {
     return null;
   } finally {
     await browser.close();
+  }
+}
+
+async function verifyPixelPlatformer(page, rules) {
+  const walkTo = async (x) => {
+    await page.waitForFunction((target) => {
+      const { player } = globalThis.fixture.game.scene.getAt(0);
+      return player.x >= target || globalThis.fixture.result;
+    }, x, { polling: "raf", timeout: 5500 });
+    if (await page.evaluate(() => globalThis.fixture.result === "lost")) throw new Error("Player fell before reaching target");
+  };
+  try {
+    await page.waitForFunction(() => globalThis.fixture.game.scene.getAt(0).player.body.blocked.down);
+    await page.keyboard.down("ArrowRight");
+    let floor = rules.ground;
+    for (const next of rules.platforms) {
+      await walkTo(floor.x + floor.width - 34);
+      await page.keyboard.press("Space");
+      await page.waitForFunction(() => globalThis.fixture.game.scene.getAt(0).player.body.velocity.y < -100);
+      await walkTo(next.x + 33);
+      floor = next;
+    }
+    const rendered = await page.evaluate(() => {
+      const { actor, backdrop, cameras } = globalThis.fixture.game.scene.getAt(0);
+      const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+      return Boolean(actor && backdrop && cameras.main.scrollX > 0 &&
+        backdrop.tilePositionX > 0 && backdrop.tilePositionX < cameras.main.scrollX &&
+        scrollWidth <= clientWidth + 1 && scrollHeight <= clientHeight + 1);
+    });
+    if (!rendered) return "platform_not_reachable";
+    if (rules.guardian) {
+      await walkTo(rules.guardian.x - 45);
+      await page.keyboard.up("ArrowRight");
+      for (let remaining = rules.guardian.health - 1; remaining >= 0; remaining--) {
+        await page.waitForFunction(() => {
+          const scene = globalThis.fixture.game.scene.getAt(0);
+          return scene.time.now >= scene.attackUntil;
+        });
+        await page.keyboard.press("j");
+        await page.waitForFunction((health) => globalThis.fixture.game.scene.getAt(0).enemyHealth === health, remaining);
+      }
+      await page.keyboard.down("ArrowRight");
+      await page.waitForFunction(() => globalThis.fixture.game.scene.getAt(0).hasCore);
+    }
+    await page.waitForFunction(() => globalThis.fixture.result === "won");
+    await page.keyboard.up("ArrowRight");
+    await page.keyboard.press("r");
+    await page.waitForFunction((x) => {
+      const scene = globalThis.fixture.game.scene.getAt(0);
+      return Math.abs(scene.player.x - x) < 3 && !scene.hasCore && !scene.ended;
+    }, rules.player.x);
+    return null;
+  } catch {
+    return "platform_not_reachable";
+  } finally {
+    await page.keyboard.up("ArrowRight");
   }
 }
 

@@ -12,6 +12,7 @@ import type { ObjectStore } from "./version-artifacts.js";
 
 const failure = z.enum([
   "ended_at_start", "score_target_unreachable", "won_before_target", "game_mode_mismatch", "browser_test_failed",
+  "platform_not_reachable",
 ]);
 const result = z.discriminatedUnion("passed", [
   z.object({ passed: z.literal(true), reason: z.null() }),

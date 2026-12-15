@@ -55,6 +55,7 @@ export const manifestSchema = z.strictObject({
 
 const sprite = position.extend({ assetId: assetId.optional() });
 const rectangle = position.extend(dimensions);
+export const platformPaletteSchema = z.enum(["forest", "ice", "desert", "space"]);
 const base = {
   schemaVersion: z.literal(1),
   world: z.strictObject(dimensions),
@@ -84,6 +85,7 @@ export const gameRulesSchema = z.discriminatedUnion("mode", [
     fallBelow: z.number().positive().max(16_384),
     goal: rectangle.extend({ assetId: assetId.optional() }),
     guardian: position.extend({ health: z.int().min(1).max(10) }).optional(),
+    pixelPalette: platformPaletteSchema.optional(),
   }),
 ]);
 

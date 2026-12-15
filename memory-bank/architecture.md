@@ -400,3 +400,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 新打包的预设横版游戏使用独立的世界尺寸和画布视口。Phaser 按容器等比缩放，镜头在世界边界内跟随角色，背景以较慢速度横移。运行帧清除默认页边距。已登记版本按各自的不可变游戏包加载。[运行时](../packages/game-runtime/src/runtime.ts) · [横版场景](../packages/game-runtime/src/platform-scene.ts) · [运行帧](../infra/runtime/public/runner.html)
 - 《最后的信标》样板提供两个缺口、像素角色动作、守卫、星核和信标门控。样板通过预设打包和私有版本登记链路试玩。生成器继续按原有策划范围产出预设玩法。[样板规则](../packages/game-runtime/samples/beacon.json) · [浏览器验收](../tests/e2e/collection-game.spec.ts)
+
+## 像素风横版创作
+
+- 预设玩法策划为新横版任务保存主题配色、缺口数和守卫生命。Worker 按这些参数布局可达地形，生成并审核主题远景。Phaser 复用跟随镜头、地块和透明像素角色动作。带守卫的关卡记录取核和终点条件。[策划](../apps/worker/src/game-planning.ts) · [布局](../apps/worker/src/game-generation.ts) · [横版场景](../packages/game-runtime/src/platform-scene.ts)
+- 隔离浏览器用真实按键检查新横版关卡的起跳、镜头、视差和画布尺寸，并验证战斗、取核、通关及重开。历史记录没有横版像素参数时按旧流程读取。[试玩验收](../infra/game-check/server.mjs) · [试玩节点](../apps/worker/src/game-test.ts)

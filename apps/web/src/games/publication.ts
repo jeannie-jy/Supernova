@@ -10,7 +10,10 @@ import { getBoss } from "../generation/submit";
 export { publicationMetadata };
 
 const imageResources = z.array(z.object({ id: z.string().optional(), mediaType: z.string() })).catch([]);
-const planned = z.object({ plan: z.object({ title: z.string(), premise: z.string(), mode: z.string() }) });
+const planned = z.object({ plan: z.object({
+  title: z.string(), premise: z.string(), mode: z.string(),
+  pixelLevel: z.object({ guardianHealth: z.number().nullable() }).optional(),
+}) });
 
 export async function publicationForm(userId: string, gameId: string, versionId: string) {
   const [version] = await db.select({
@@ -32,7 +35,8 @@ export async function publicationForm(userId: string, gameId: string, versionId:
     tags: customPlan ? ["自定义玩法"] : plan ? [plan.mode === "platformer" ? "平台跳跃" : "休闲"] : [],
     instructions: customPlan
       ? customPlan.controls.map(({ key, action }) => `${key} · ${action}`).join("\n").slice(0, 500)
-      : plan?.mode === "platformer" ? "方向键移动，空格跳跃。" : "使用方向键移动。",
+      : plan?.pixelLevel?.guardianHealth ? "方向键移动，空格跳跃，J 攻击，R 重开。击败守卫后拾取星核并抵达终点。"
+        : plan?.mode === "platformer" ? "方向键移动，空格跳跃，R 重开。" : "使用方向键移动。",
     coverAssetId: covers[0] ?? null,
     allowRemix: false,
   };

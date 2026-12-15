@@ -4,6 +4,12 @@ import type { RuntimeCallbacks } from "./runtime";
 
 type PlatformRules = Extract<GameRules, { mode: "platformer" }>;
 type Rectangle = PlatformRules["ground"];
+const palettes = {
+  forest: { edge: 0x9ab878, soil: 0x32483e, tile: 0x57664a, suit: 0x4d8a73, scarf: 0xf3b976 },
+  ice: { edge: 0x92d6e1, soil: 0x314766, tile: 0x54789a, suit: 0x537da6, scarf: 0xf2a885 },
+  desert: { edge: 0xe7ad72, soil: 0x694350, tile: 0x976456, suit: 0x617c89, scarf: 0xf0bc61 },
+  space: { edge: 0x777caa, soil: 0x272743, tile: 0x4d496f, suit: 0x56739b, scarf: 0xf3966d },
+};
 
 export class PlatformScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Image;
@@ -22,6 +28,10 @@ export class PlatformScene extends Phaser.Scene {
   private hasCore = false;
   private attackUntil = 0;
   private hurtUntil = 0;
+
+  private get palette() {
+    return palettes[this.rules.pixelPalette ?? "space"];
+  }
   private ended = false;
 
   constructor(
@@ -81,14 +91,18 @@ export class PlatformScene extends Phaser.Scene {
       if (!this.rules.guardian || this.hasCore) this.finish("won");
       else this.goalTouched = true;
     });
+    if ((this.rules.guardian || this.rules.pixelPalette) && !player.assetId) {
+      this.player.setAlpha(0);
+      this.actor = this.add.graphics().setDepth(3);
+    }
     if (this.rules.guardian) {
-      if (!player.assetId) {
-        this.player.setAlpha(0);
-        this.actor = this.add.graphics().setDepth(3);
-      }
       this.guardian = this.add.graphics().setDepth(2);
+    }
+    if (this.rules.guardian || this.rules.pixelPalette) {
       this.beacon = this.add.graphics().setDepth(1);
       marker.setAlpha(0);
+    }
+    if (this.rules.guardian) {
       this.hud = this.add.text(12, 12, "", {
         fontFamily: "sans-serif", fontSize: "12px", color: "#eff8ff",
         backgroundColor: "#171e38", padding: { x: 8, y: 5 },
@@ -113,7 +127,7 @@ export class PlatformScene extends Phaser.Scene {
       keyboard.off("keydown-R", restart);
       keyboard.off("keydown-J", attack);
     });
-    if (!this.rules.guardian) this.callbacks.score?.(0);
+    if (!this.rules.guardian && !this.rules.pixelPalette) this.callbacks.score?.(0);
     this.callbacks.ready?.();
   }
 
@@ -134,6 +148,8 @@ export class PlatformScene extends Phaser.Scene {
     this.player.setTint(this.time.now < this.jumpFlashUntil ? 0xd3f3ff : 0xffffff);
     if (this.backdrop) this.backdrop.tilePositionX = this.cameras.main.scrollX * 0.24;
     if (this.rules.guardian) this.updateEncounter();
+    this.drawActor(this.time.now);
+    this.drawBeacon();
   }
 
   private refreshHud() {
@@ -177,18 +193,21 @@ export class PlatformScene extends Phaser.Scene {
       g.fillStyle(0xfdb47a).fillRect(-4, -8, 8, 4);
       g.fillStyle(0xf08b90).fillRect(-12, -21, 24 * this.enemyHealth / enemy.health, 2);
     }
-    const { x, y, width, height } = this.rules.goal;
-    this.beacon?.clear()
-      .fillStyle(0x443956).fillRect(x, y, width, height)
-      .fillStyle(this.hasCore ? 0x71f1ec : 0xc27384).fillRect(x + 4, y + 4, width - 8, height - 8)
-      .fillStyle(this.hasCore ? 0x477d90 : 0x252d49).fillRect(x + 8, y + 8, width - 16, height - 8);
     if (this.goalTouched) {
       this.hud?.setText("信标锁定   ·   需要星核");
       this.goalTouched = false;
     } else if (this.hud?.text.startsWith("信标锁定")) {
       this.refreshHud();
     }
-    this.drawActor(now);
+  }
+
+  private drawBeacon() {
+    const { x, y, width, height } = this.rules.goal;
+    const unlocked = !this.rules.guardian || this.hasCore;
+    this.beacon?.clear()
+      .fillStyle(0x443956).fillRect(x, y, width, height)
+      .fillStyle(unlocked ? 0x71f1ec : 0xc27384).fillRect(x + 4, y + 4, width - 8, height - 8)
+      .fillStyle(unlocked ? 0x477d90 : 0x252d49).fillRect(x + 8, y + 8, width - 16, height - 8);
   }
 
   private drawActor(now: number) {
@@ -203,8 +222,8 @@ export class PlatformScene extends Phaser.Scene {
     g.fillStyle(0x182544).fillRect(-8, -15, 16, 15).fillRect(-7, -3, 14, 11);
     g.fillStyle(0xfae2bd).fillRect(-6, -14, 13, 11);
     g.fillStyle(0x489fb6).fillRect(1, -12, 7, 6);
-    g.fillStyle(0x56739b).fillRect(-5, -3, 11, 9);
-    g.fillStyle(0xf3966d).fillRect(-10 - Math.abs(stride), -4, 15 + Math.abs(stride), 3);
+    g.fillStyle(this.palette.suit).fillRect(-5, -3, 11, 9);
+    g.fillStyle(this.palette.scarf).fillRect(-10 - Math.abs(stride), -4, 15 + Math.abs(stride), 3);
     g.fillStyle(0xd1e6e9).fillRect(-6, 6, 4, 6 - stride).fillRect(2, 6, 5, 6 + stride);
     if (now < this.attackUntil - 130) {
       g.fillStyle(0x7cf6e2).fillRect(8, -6, 23, 3).fillRect(13, -9, 13, 2);
@@ -214,12 +233,12 @@ export class PlatformScene extends Phaser.Scene {
   private staticRectangle(rectangle: Rectangle, color: number) {
     const { x, y, width, height } = rectangle;
     const shape = this.add.rectangle(x + width / 2, y + height / 2, width, height, color);
-    if (color === 0x526783 && this.rules.guardian) {
+    if (color === 0x526783 && (this.rules.guardian || this.rules.pixelPalette)) {
       const tiles = this.add.graphics();
-      tiles.fillStyle(0x272743).fillRect(x, y, width, height);
-      tiles.fillStyle(0x777caa).fillRect(x, y, width, 3);
+      tiles.fillStyle(this.palette.soil).fillRect(x, y, width, height);
+      tiles.fillStyle(this.palette.edge).fillRect(x, y, width, 3);
       for (let edge = x + 7; edge + 8 < x + width; edge += 16) {
-        tiles.fillStyle(0x4d496f).fillRect(edge, y + 6, 8, 3);
+        tiles.fillStyle(this.palette.tile).fillRect(edge, y + 6, 8, 3);
       }
     }
     this.physics.add.existing(shape, true);

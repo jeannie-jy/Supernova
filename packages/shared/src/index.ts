@@ -17,6 +17,7 @@ export {
   gameArtifactContractSchema,
   gameRulesSchema,
   manifestSchema,
+  platformPaletteSchema,
   type GameManifest,
   type GameRules,
 } from "./game-contract.js";

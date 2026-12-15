@@ -200,9 +200,10 @@ export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: 
       </label>}
       {!canSubmitMode && <p className="notice">当前账号暂不可提交自定义玩法，可切换到预设玩法。</p>}
       <label className="field"><span className="sr-only">游戏创意</span>
-        <textarea id="game-idea" value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
-          rows={5} placeholder="描述玩法、角色、风格或获胜条件" />
+        <textarea id="game-idea" aria-describedby="game-idea-hint" value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
+          rows={5} placeholder="例如：在冰洞里跳过两个缺口，击败守卫，拾取星核并抵达出口。" />
       </label>
+      <p id="game-idea-hint" className="meta">默认使用像素风。描述横版跳跃的场景、缺口和守卫，平台会安排跟随镜头和角色动作。</p>
       <p className="meta">{idea.length} / 4000 字</p>
       <h3>附件</h3>
       {selectionError && <p className="notice notice-error" role="alert">{selectionError}</p>}
