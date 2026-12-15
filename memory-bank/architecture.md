@@ -393,3 +393,5 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [发布表单服务](../apps/web/src/games/publication.ts) 用自定义策划规格预填公开资料和按键说明。[构建服务](../infra/custom-build/server.mjs) 将 esbuild 的 Go 调度并发固定为 2，适配容器 CPU 与进程限额。
 
 - [Compose](../compose.yaml) 为两个隔离服务启用 init 以回收子进程。[玩法验收节点](../apps/worker/src/custom-game-test.ts) 在缺少规则覆盖、声明外按键或胜负重开断言时让测试 Agent 修正一次用例，再决定是否返修候选。
+
+- 本地验收覆盖真实多模态生成、v2 发布及双钥匙派生。发布后通过 [产物授权](../apps/web/src/games/artifact-access.ts) 读取当前版本的独立资源。关闭 [自定义入口](../apps/web/src/generation/custom-access.ts) 只限制创建与重试，公开 Play 继续按作品版本授权。开关、日额度及实测费用见 [成本测量](./cost-measurement.md)。
