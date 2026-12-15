@@ -22,8 +22,8 @@ export {
   type GameRules,
 } from "./game-contract.js";
 export { publicationMetadata } from "./publication.js";
-export { customGamePlanSchema, validateCustomGamePlan, type CustomGamePlan } from "./custom-game-plan.js";
-export { customGameChecks } from "./custom-game-checks.js";
+export { customGamePlanSchema, customPlanFromGameplay, validateCustomGamePlan, type CustomGamePlan } from "./custom-game-plan.js";
+export { customGameChecks, missingGameplayChecks } from "./custom-game-checks.js";
 export { gameplaySpecSchema, validateGameplaySources, type GameplaySpec, type GameplayAttachment } from "./gameplay-spec.js";
 export { matchGameplayPreset, presetCapabilities, presetCapabilityVersion, type GameplayRoute, type PresetName } from "./preset-capabilities.js";
 export {

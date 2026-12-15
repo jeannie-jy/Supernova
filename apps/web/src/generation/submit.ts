@@ -53,6 +53,9 @@ export async function retryGeneration(userId: string, taskId: string, audit?: { 
     const [attempt] = await tx.insert(generationAttempts).values({
       taskId, attemptNo: latest.attemptNo + 1,
     }).returning({ id: generationAttempts.id });
+    if (snapshot.data.gameplay) await tx.insert(inputReviews).values({
+      attemptId: attempt.id, decision: "allowed", reasonCode: "gameplay_analysis",
+    });
     await tx.update(generationTasks).set({ status: "pending" }).where(eq(generationTasks.id, taskId));
     const jobId = await boss.send(generationQueue, { attemptId: attempt.id }, {
       id: attempt.id, db: fromDrizzle(tx, sql), retryLimit: 3, retryDelay: 15, retryBackoff: true,

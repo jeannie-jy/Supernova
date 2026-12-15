@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { gameplaySpecSchema, validateGameplaySources, type GameplaySpec } from "../src/gameplay-spec.js";
 import { matchGameplayPreset } from "../src/preset-capabilities.js";
+import { customPlanFromGameplay } from "../src/custom-game-plan.js";
+import { missingGameplayChecks } from "../src/custom-game-checks.js";
 
 const documentId = "04544344-4ad8-45e2-9dd4-3315e6708281";
 const imageId = "c092ee89-22da-48fa-83a9-1de92e2455db";
@@ -62,6 +64,19 @@ const snake: GameplaySpec = {
 };
 
 describe("gameplay specification and preset coverage", () => {
+  it("maps every frozen snake rule into planning and blocks missing checks for each core rule", () => {
+    const plan = customPlanFromGameplay(snake);
+    const ruleIds = [...snake.rules.map(({ id }) => id), snake.ending.id];
+    expect(plan.acceptance.map(({ ruleId }) => ruleId)).toEqual(ruleIds);
+    expect(plan.winCondition).toBeNull();
+    for (const omitted of ["body-growth", "fruit-respawn", snake.ending.id]) {
+      expect(missingGameplayChecks(ruleIds, {
+        cases: ruleIds.filter((id) => id !== omitted).map((ruleId) => ({
+          ruleId, steps: [{ action: "observe", key: null, repeats: 1, text: "Playing", result: null }],
+        })),
+      })).toEqual([omitted]);
+    }
+  });
   it("matches the pixel platformer and ordinary collection presets", () => {
     expect(matchGameplayPreset(gameplaySpecSchema.parse(platformer))).toEqual({ mode: "preset", preset: "platformer" });
     expect(matchGameplayPreset(gameplaySpecSchema.parse(collect))).toEqual({ mode: "preset", preset: "collect" });

@@ -10,6 +10,7 @@ import { withTransaction } from "./generation-lease.js";
 import type { WorkflowStage } from "./generation-workflow.js";
 import { readStageResult } from "./stage-results.js";
 import { uploadVersion, type ObjectStore } from "./version-artifacts.js";
+import { frozenGameplay } from "./frozen-gameplay.js";
 
 const approved = z.object({ result: z.object({ passed: z.boolean() }) });
 
@@ -18,6 +19,7 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
     if (stage !== "register_version") return;
     const revision = context?.revision ?? 0;
     const custom = context?.protocolVersion === 2;
+    const gameplay = frozenGameplay.getStore();
     if (!custom) {
       const test = await readStageResult(pool, attemptId, "test_game", approved, revision);
       if (!test?.result.passed) throw new Error("Game verification is required.");
@@ -53,9 +55,10 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
           attemptId, manifest.gameId, manifestObjectKey, manifestHash,
           JSON.stringify([manifest.entry, ...manifest.assets]), manifest.runtime.protocolVersion,
           custom ? "custom" : "preset",
-          custom ? JSON.stringify({
+          custom || gameplay ? JSON.stringify({
             revision, manifestSha256: manifestHash, bundleSha256: manifest.entry.sha256,
             screenshotSha256: evidence?.screenshotSha256,
+            gameplaySha256: gameplay?.sha256,
           }) : null,
         ]);
         const recorded = await recordGenerationEvent(tx, attemptId, leaseGeneration, { stage, kind: "completed" });

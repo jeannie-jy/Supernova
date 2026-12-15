@@ -9,6 +9,7 @@ import { GenerationFailure } from "./generation-failure.js";
 import { claimGeneration, finishGeneration, pauseGeneration, renewGeneration, withTransaction } from "./generation-lease.js";
 import { generationWorkflow, type WorkflowStage } from "./generation-workflow.js";
 import { modelContext } from "./model-budget.js";
+import { frozenGameplay, verifiedGameplay } from "./frozen-gameplay.js";
 
 const jobData = z.object({ attemptId: z.uuid() });
 const lock = "hashtextextended($1::text, 71241)";
@@ -53,7 +54,7 @@ export async function startGenerationConsumer(
       try {
         if (remaining <= 0) throw new GenerationFailure("quota_exceeded");
         const input = generationSnapshotSchema.safeParse(attempt.input_snapshot);
-        if (!input.success) throw new GenerationFailure("invalid_input");
+        if (!input.success || (input.data.gameplay && !verifiedGameplay(input.data.gameplay))) throw new GenerationFailure("invalid_input");
         const graph = generationWorkflow(checkpointer, async (stage, id, signal, context) => {
           const started = await withTransaction(pool, (tx) => recordGenerationEvent(
             tx, id, claim.lease_generation, { stage, kind: "started" },
@@ -62,7 +63,8 @@ export async function startGenerationConsumer(
           let decision;
           try {
             decision = await modelContext.run({ attemptId: id, leaseGeneration: claim.lease_generation, stage, protocolVersion: input.data.protocolVersion },
-              () => execute(stage, id, signal, claim.lease_generation, { ...context, protocolVersion: input.data.protocolVersion }));
+              () => frozenGameplay.run(input.data.gameplay,
+                () => execute(stage, id, signal, claim.lease_generation, { ...context, protocolVersion: input.data.protocolVersion })));
           } catch (error) {
             if (error instanceof GenerationFailure) {
               await withTransaction(pool, (tx) => recordGenerationEvent(

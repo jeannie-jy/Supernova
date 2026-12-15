@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import type { GenerationStage } from "@supernova/shared";
 import type { z } from "zod";
 import { withTransaction } from "./generation-lease.js";
+import { frozenGameplay } from "./frozen-gameplay.js";
 
 function stageKey(stage: GenerationStage, revision: number) {
   return revision ? stage + ":" + revision : stage;
@@ -11,7 +12,11 @@ export async function readStageResult<T>(pool: Pool, attemptId: string, stage: G
   const { rows: [row] } = await pool.query<{ result: unknown }>(
     "select result from generation_stage_results where attempt_id = $1 and stage = $2", [attemptId, stageKey(stage, revision)],
   );
-  return row ? schema.parse(row.result) : undefined;
+  if (!row) return undefined;
+  if (!row.result || typeof row.result !== "object") return schema.parse(row.result);
+  const { gameplaySha256, ...result } = row.result as Record<string, unknown>;
+  if (gameplaySha256 !== frozenGameplay.getStore()?.sha256) throw new Error("Stage result gameplay digest does not match.");
+  return schema.parse(result);
 }
 
 export async function saveStageResult(pool: Pool, attemptId: string, leaseGeneration: number, stage: GenerationStage, result: object, revision = 0) {
@@ -21,9 +26,10 @@ export async function saveStageResult(pool: Pool, attemptId: string, leaseGenera
       and status = 'running' and lease_expires_at > now() for update
     `, [attemptId, leaseGeneration]);
     if (!guard.rowCount) throw new Error("Generation lease expired.");
+    const gameplaySha256 = frozenGameplay.getStore()?.sha256;
     await tx.query(`
       insert into generation_stage_results (attempt_id, stage, result)
       values ($1, $2, $3) on conflict (attempt_id, stage) do nothing
-    `, [attemptId, stageKey(stage, revision), result]);
+    `, [attemptId, stageKey(stage, revision), { ...result, gameplaySha256 }]);
   });
 }

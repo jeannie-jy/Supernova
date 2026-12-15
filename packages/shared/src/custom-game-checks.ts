@@ -4,7 +4,7 @@ const key = z.enum(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", 
 
 export const customGameChecks = z.strictObject({
   cases: z.array(z.strictObject({
-    ruleId: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/),
+    ruleId: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/),
     steps: z.array(z.strictObject({
       action: z.enum(["press", "restart", "observe"]),
       key: key.nullable(),
@@ -21,3 +21,10 @@ export const customGameChecks = z.strictObject({
     }
   }
 });
+
+export function missingGameplayChecks(ruleIds: readonly string[], checks: unknown) {
+  const parsed = customGameChecks.safeParse(checks);
+  if (!parsed.success) return [...ruleIds];
+  const covered = new Set(parsed.data.cases.map(({ ruleId }) => ruleId));
+  return ruleIds.filter((id) => !covered.has(id));
+}

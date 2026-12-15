@@ -2,11 +2,12 @@ import type OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { customGamePlanSchema, validateCustomGamePlan } from "@supernova/shared";
+import { customGamePlanSchema, customPlanFromGameplay, validateCustomGamePlan } from "@supernova/shared";
 import { assetContext } from "./asset-understanding.js";
 import { GenerationFailure } from "./generation-failure.js";
 import type { WorkflowStage } from "./generation-workflow.js";
 import { readStageResult, saveStageResult } from "./stage-results.js";
+import { frozenGameplay } from "./frozen-gameplay.js";
 
 const resultSchema = z.object({ plan: customGamePlanSchema });
 
@@ -20,6 +21,13 @@ export function customGamePlanningStage(pool: Pool, client: OpenAI): WorkflowSta
     }
     const context = await readStageResult(pool, attemptId, "understand_assets", assetContext);
     if (!context) throw new Error("Asset context unavailable.");
+
+    const frozen = frozenGameplay.getStore();
+    if (frozen) {
+      signal?.throwIfAborted();
+      await saveStageResult(pool, attemptId, leaseGeneration, stage, { plan: customPlanFromGameplay(frozen.spec) });
+      return;
+    }
 
     const model = process.env.OPENAI_TEXT_MODEL || "gpt-4.1-mini";
     const response = await client.responses.parse({
