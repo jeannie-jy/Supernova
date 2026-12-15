@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { packGame } from "/workspace/packages/game-runtime/scripts/pack-game.mjs";
 
 const maxBodyBytes = 40 * 1024 * 1024;
+const customBrowserTimeoutMs = 30_000;
 const origin = "http://game-check.invalid";
 const html = '<!doctype html><meta charset="utf-8"><div id="game"></div>';
 let busy = false;
@@ -22,7 +23,7 @@ async function verifyCustom(input) {
       if (child.pid) {
         try { process.kill(-child.pid, "SIGKILL"); } catch {}
       }
-    }, 15_000);
+    }, customBrowserTimeoutMs);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       output += chunk;
