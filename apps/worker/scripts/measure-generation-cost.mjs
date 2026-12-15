@@ -19,7 +19,7 @@ const formatAmount = (nano) => {
 
 try {
   const result = await pool.query(`
-    select t.id, t.status, count(distinct a.id)::int as attempts,
+    select t.id, t.status, coalesce(t.input_snapshot->>'mode','preset') as generation_mode, count(distinct a.id)::int as attempts,
            array_agg(distinct a.status::text) filter (where a.id is not null) as attempt_statuses
     from generation_tasks t left join generation_attempts a on a.task_id=t.id
     where t.id=any($1::uuid[]) group by t.id order by t.id
@@ -27,7 +27,7 @@ try {
   if (result.rowCount !== taskIds.length) throw new Error("One or more task IDs do not exist.");
   const cost = await pool.query(`
     with sample as (
-      select a.task_id, u.category, u.model, u.pricing_version, u.currency,
+      select a.task_id, a.attempt_no, u.stage, u.category, u.model, u.pricing_version, u.currency,
         u.estimated_nanodollars, case
           when u.currency = 'CNY' and u.category = 'moderation'
             and u.estimated_nanodollars is null and u.usage->'requests' = '1'::jsonb then case u.model
@@ -38,18 +38,30 @@ try {
       from generation_attempts a join agent_usage u on u.attempt_id=a.id
       where a.task_id=any($1::uuid[])
     ), priced as (
-      select task_id, category, model, currency,
+      select task_id, attempt_no, stage, category, model, currency,
         case when green_reference is not null then 'green-standard-2026-12-15' else pricing_version end as pricing_version,
         coalesce(estimated_nanodollars, green_reference) as amount
       from sample
     )
-    select task_id, category, model, pricing_version, currency,
+    select task_id, attempt_no, stage, category, model, pricing_version, currency,
            count(*)::int as calls,
            count(*) filter (where amount is null)::int as unknown_calls,
            coalesce(sum(amount), 0)::text as nano
     from priced
-    group by task_id,category,model,pricing_version,currency
-    order by task_id,category,model,pricing_version,currency
+    group by task_id,attempt_no,stage,category,model,pricing_version,currency
+    order by task_id,attempt_no,stage,category,model,pricing_version,currency
+  `, [taskIds]);
+  const timings = await pool.query(`
+    with spans as (
+      select a.task_id, a.attempt_no, e.stage, e.kind, e.created_at,
+        lead(e.kind) over events as next_kind, lead(e.created_at) over events as next_at
+      from agent_events e join generation_attempts a on a.id=e.attempt_id
+      where a.task_id=any($1::uuid[]) and e.stage in ('build_game','test_game')
+      window events as (partition by e.attempt_id,e.stage order by e.seq)
+    )
+    select task_id, attempt_no, stage, sum(extract(epoch from next_at-created_at)*1000)::bigint::text as elapsed_ms
+    from spans where kind='started' and next_kind in ('completed','failed','repairing')
+    group by task_id,attempt_no,stage order by task_id,attempt_no,stage
   `, [taskIds]);
   const succeeded = result.rows.filter(({ status }) => status === "succeeded").length;
   const unknownCalls = cost.rows.reduce((sum, { unknown_calls }) => sum + unknown_calls, 0);
@@ -65,6 +77,7 @@ try {
   }]));
   console.log(JSON.stringify({
     tasks: result.rows,
+    buildAndTestTimings: timings.rows,
     ledger: cost.rows.map(({ nano, ...row }) => ({
       ...row, known_amount: formatAmount(nano),
       ...(row.currency === "USD" ? { known_usd: formatAmount(nano) } : {}),

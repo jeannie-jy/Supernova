@@ -9,6 +9,7 @@ const totals = {
   unknownCalls: count(sql`case when ${agentUsage.estimatedNanodollars} is null then 1 end`),
   estimatedNanodollars: sum(agentUsage.estimatedNanodollars),
 };
+const mode = sql<"preset" | "custom">`coalesce(${generationTasks.inputSnapshot}->>'mode', 'preset')`;
 
 export function generationTaskCost(userId: string, taskId: string) {
   return db.select(totals).from(agentUsage)
@@ -20,8 +21,11 @@ export function generationTaskCost(userId: string, taskId: string) {
 }
 
 export function generationCostTotals(from: Date, to: Date) {
-  return db.select({ ...totals, model: agentUsage.model, taskId: generationAttempts.taskId }).from(agentUsage)
+  return db.select({ ...totals, mode, model: agentUsage.model, stage: agentUsage.stage,
+    attempt: generationAttempts.attemptNo, taskId: generationAttempts.taskId }).from(agentUsage)
     .innerJoin(generationAttempts, eq(agentUsage.attemptId, generationAttempts.id))
+    .innerJoin(generationTasks, eq(generationAttempts.taskId, generationTasks.id))
     .where(and(gte(agentUsage.createdAt, from), lt(agentUsage.createdAt, to)))
-    .groupBy(agentUsage.category, agentUsage.currency, agentUsage.model, generationAttempts.taskId);
+    .groupBy(mode, agentUsage.category, agentUsage.currency, agentUsage.model, agentUsage.stage,
+      generationAttempts.attemptNo, generationAttempts.taskId);
 }

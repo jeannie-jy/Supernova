@@ -376,3 +376,9 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 作品卡片和生成结果展示登记封面及版本信息。私有封面接口校验当前用户及版本归属，缺少素材时使用本地示意图。直接打开任务可恢复已保存的创意与附件，提交后继续显示当前输入。[封面接口](../apps/web/app/api/games/%5BgameId%5D/versions/%5BversionId%5D/cover/route.ts) · [任务快照](../apps/web/src/generation/version-input.ts)
 - 使用独立 PostgreSQL 和 MinIO 验证 15 条页面路由、移动端 Play 提示、生成失败重试和发布流程。Play 测试覆盖实际清单、游戏包和素材请求，以及阻断游戏包后的恢复。发布测试使用确定性的审核结果，验证 Worker 检查对象内容并切换公开版本。
+
+## 第 67 步自定义限额与用量
+
+- [提交和重试](../apps/web/src/generation/submit.ts) 在账号事务锁下统计通用及自定义任务额度。日限额按 UTC 计算，重试沿用原任务并占用在途额度。
+- [生成消费者](../apps/worker/src/generation-consumer.ts) 将输入协议传给 [调用账本](../apps/worker/src/model-budget.ts)。账本在同一事务中验证租约、扣取尝试额度并登记调用。
+- [成本查询](../apps/web/src/generation/cost.ts) 为 [治理页](../apps/web/app/admin/page.tsx) 提供按模式、任务和尝试阶段的聚合。[成本脚本](../apps/worker/scripts/measure-generation-cost.mjs) 按币种计算实际样本费用及每次成功估价，并从阶段事件计算构建和试玩时长。可在 [Compose](../compose.yaml) 和 [环境变量示例](../.env.example) 中查阅配置入口。

@@ -16,6 +16,12 @@ function configuredLimit(value: string | undefined, fallback: number) {
   return Number.isSafeInteger(limit) && limit > 0 ? limit : fallback;
 }
 
+const isCustom = sql`${generationTasks.inputSnapshot}->>'mode' = 'custom'`;
+const customLimits = () => ({
+  daily: configuredLimit(process.env.CUSTOM_GENERATION_DAILY_LIMIT, 3),
+  concurrent: configuredLimit(process.env.CUSTOM_GENERATION_CONCURRENT_LIMIT, 1),
+});
+
 export async function retryGeneration(userId: string, taskId: string, audit?: { adminId: string; reason: string }) {
   const boss = await getBoss();
   return db.transaction(async (tx) => {
@@ -36,10 +42,11 @@ export async function retryGeneration(userId: string, taskId: string, audit?: { 
     if (latest?.status !== "failed" || !["temporarily_unavailable", "internal_error"].includes(latest.failureCode ?? "")) {
       return { error: "not_retryable" } as const;
     }
-    const [active] = await tx.select({ total: count() }).from(generationTasks).where(and(
+    const [active] = await tx.select({ total: count(), custom: count(sql`case when ${isCustom} then 1 end`) }).from(generationTasks).where(and(
       eq(generationTasks.submittedBy, userId), inArray(generationTasks.status, ["pending", "running"]),
     ));
-    if (active.total >= generationLimits().concurrent) return { error: "concurrent_limit" } as const;
+    if (active.total >= generationLimits().concurrent ||
+      (snapshot.data.mode === "custom" && active.custom >= customLimits().concurrent)) return { error: "concurrent_limit" } as const;
 
     const [attempt] = await tx.insert(generationAttempts).values({
       taskId, attemptNo: latest.attemptNo + 1,
@@ -111,11 +118,17 @@ export async function submitGeneration(
     const [usage] = await tx.select({
       daily: count(sql`case when ${generationTasks.createdAt} >= ${midnight.toISOString()}::timestamptz then 1 end`),
       active: count(sql`case when ${generationTasks.status} in ('pending', 'running') then 1 end`),
+      customDaily: count(sql`case when ${isCustom} and ${generationTasks.createdAt} >= ${midnight.toISOString()}::timestamptz then 1 end`),
+      customActive: count(sql`case when ${isCustom} and ${generationTasks.status} in ('pending', 'running') then 1 end`),
     }).from(generationTasks).where(and(eq(generationTasks.submittedBy, userId), sql`(
       ${gte(generationTasks.createdAt, midnight)} or ${inArray(generationTasks.status, ["pending", "running"])}
     )`));
-    if (usage.daily >= daily) return { error: "daily_limit", retryAt: nextDay.toISOString() } as const;
-    if (usage.active >= concurrent) return { error: "concurrent_limit" } as const;
+    if (usage.daily >= daily || (draft.mode === "custom" && usage.customDaily >= customLimits().daily)) {
+      return { error: "daily_limit", retryAt: nextDay.toISOString() } as const;
+    }
+    if (usage.active >= concurrent || (draft.mode === "custom" && usage.customActive >= customLimits().concurrent)) {
+      return { error: "concurrent_limit" } as const;
+    }
 
     if (snapshot.attachments.length) {
       const owned = await tx.select({ id: uploads.id }).from(uploads).where(and(

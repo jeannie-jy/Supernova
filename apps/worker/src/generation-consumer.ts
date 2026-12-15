@@ -61,7 +61,7 @@ export async function startGenerationConsumer(
           if (!started) throw new Error("Generation lease expired.");
           let decision;
           try {
-            decision = await modelContext.run({ attemptId: id, leaseGeneration: claim.lease_generation, stage },
+            decision = await modelContext.run({ attemptId: id, leaseGeneration: claim.lease_generation, stage, protocolVersion: input.data.protocolVersion },
               () => execute(stage, id, signal, claim.lease_generation, { ...context, protocolVersion: input.data.protocolVersion }));
           } catch (error) {
             if (error instanceof GenerationFailure) {

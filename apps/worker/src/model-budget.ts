@@ -9,6 +9,7 @@ export const modelContext = new AsyncLocalStorage<{
   attemptId: string;
   leaseGeneration: number;
   stage: string;
+  protocolVersion?: 1 | 2;
 }>();
 
 const count = z.int().nonnegative();
@@ -36,13 +37,16 @@ export async function reserveModelCall(
   if (!current) throw new Error("Model request requires a generation attempt.");
   const limit = Number(process.env.GENERATION_MODEL_CALL_LIMIT ?? 120);
   const maximum = Number.isSafeInteger(limit) && limit > 0 ? limit : 120;
+  const custom = Number(process.env.CUSTOM_GENERATION_MODEL_CALL_LIMIT ?? 60);
+  const allowed = current.protocolVersion === 2
+    ? Math.min(maximum, Number.isSafeInteger(custom) && custom > 0 ? custom : 60) : maximum;
   const callId = randomUUID();
   await withTransaction(pool, async (tx) => {
     const result = await tx.query(`
       update generation_attempts set model_calls = model_calls + 1
       where id = $1 and lease_generation = $2 and status = 'running'
         and lease_expires_at > now() and model_calls < $3
-    `, [current.attemptId, current.leaseGeneration, maximum]);
+    `, [current.attemptId, current.leaseGeneration, allowed]);
     if (!result.rowCount) throw new GenerationFailure("quota_exceeded");
     await tx.query(`
       insert into agent_usage(id,attempt_id,stage,category,model,pricing_version,currency,status)

@@ -173,8 +173,8 @@ export default async function AdminPage({ searchParams }: {
           <section className="panel stack">
             <h2>生成成本</h2>
             {cost.length ? <ul className={styles.data}>{cost.map((item) => (
-              <li key={[item.taskId, item.model, item.category, item.currency].join("/")}>
-                {item.taskId} · {item.model} · {item.category} · {item.calls} 次调用
+              <li key={[item.taskId, item.attempt, item.stage, item.model, item.category, item.currency].join("/")}>
+                {item.mode === "custom" ? "自定义" : "预设"} · {item.taskId} · 尝试 {item.attempt} · {item.stage} · {item.model} · {item.category} · {item.calls} 次调用
                 {item.estimatedNanodollars !== null && <> · {item.currency} {(Number(item.estimatedNanodollars) / 1e9).toFixed(6)}</>}
                 {item.unknownCalls > 0 && <> · {item.unknownCalls} 次待核对</>}
               </li>
