@@ -1,12 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
+import { generationSnapshotSchema } from "@supernova/shared";
 import { z } from "zod";
 import { db } from "../db";
 import { games, gameVersions, generationAttempts, generationStatus, generationTasks } from "../db/schema";
-import { generationInputSchema } from "./submit";
 
 export const historyStatus = z.enum(generationStatus.enumValues);
 const metadata = z.object({ title: z.string().trim().min(1).optional() });
-const snapshot = generationInputSchema.omit({ idempotencyKey: true });
 const pageSize = 25;
 
 export async function generationHistory(userId: string, filters: {
@@ -50,7 +49,7 @@ export async function generationHistory(userId: string, filters: {
       })),
       tasks: rows.slice(0, pageSize),
       hasNext: rows.length > pageSize,
-      detail: task ? { id: task.id, gameId: task.gameId, snapshot: snapshot.safeParse(task.input).data, attempts } : undefined,
+      detail: task ? { id: task.id, gameId: task.gameId, snapshot: generationSnapshotSchema.safeParse(task.input).data, attempts } : undefined,
     };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }

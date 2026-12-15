@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
-import { attachmentFormat, attachmentFormats } from "@supernova/shared";
+import { attachmentFormat, attachmentFormats, generationModeSchema, type GenerationMode } from "@supernova/shared";
 import styles from "./composer.module.css";
 import { TaskProgress } from "./task-progress";
 
@@ -14,6 +14,7 @@ const errors: Record<string, string> = {
   concurrent_limit: "已有任务在等待或运行，请等其中一项结束后再提交。",
   invalid_attachments: "部分附件暂不可用，请移除后重新上传。",
   invalid_input: "请检查创意和附件用途。",
+  custom_generation_unavailable: "当前账号暂不可提交自定义玩法。",
 };
 const accept = Object.keys(attachmentFormats).map((key) => "." + key).join(",");
 
@@ -34,13 +35,16 @@ function fileIdentity(file: File) {
   return JSON.stringify([file.name, file.size, file.lastModified]);
 }
 
-export function CreateComposer({ limits, initialTaskId, editing }: {
+export function CreateComposer({ limits, initialTaskId, editing, allowCustom }: {
   limits: { daily: number; concurrent: number }; initialTaskId?: string;
+  allowCustom: boolean;
   editing?: { game: string; version?: string; draft: {
-    idea: string; attachments: { id: string; name?: string; purpose: string }[];
+    idea: string; mode?: GenerationMode; attachments: { id: string; name?: string; purpose: string }[];
   } };
 }) {
   const [idea, setIdea] = useState(editing?.draft.idea ?? "");
+  const originalMode = editing?.draft.mode ?? "preset";
+  const [mode, setMode] = useState<GenerationMode>(originalMode);
   const [attachments, setAttachments] = useState<Attachment[]>(() => editing?.draft.attachments.map(({ id, name, purpose }) => ({
     key: id, name: name ?? "附件暂不可用", purpose, attachmentId: id,
     status: name ? "ready" : "error", error: name ? undefined : "请移除此附件或重新上传。",
@@ -54,15 +58,17 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
   const [currentGame, setCurrentGame] = useState(editing?.game);
   const [lastSubmitted, setLastSubmitted] = useState<string>();
 
-  const input = { idea, attachments: attachments.map((item) => ({
+  const input = { mode, idea, attachments: attachments.map((item) => ({
     id: item.attachmentId ?? item.registration?.id, purpose: item.purpose,
   })) };
   const inputKey = JSON.stringify(input);
   const hasInput = Boolean(idea.trim()) && attachments.every((item) => item.status === "ready");
+  const canSubmitMode = mode !== "custom" || allowCustom;
   const versionEndpoint = editing?.version && `/api/games/${editing.game}/versions/${editing.version}/generation`;
 
   async function submit(action: "generate" | "save" | "regenerate") {
-    if (submitting || (action !== "regenerate" && !hasInput) || (action === "generate" && lastSubmitted === inputKey)) return;
+    if (submitting || (action !== "regenerate" && !hasInput) ||
+        (action === "generate" && (!canSubmitMode || lastSubmitted === inputKey))) return;
     const serialized = action === "regenerate" ? action : inputKey;
     if (submission.current?.input !== serialized) {
       submission.current = { input: serialized, key: crypto.randomUUID() };
@@ -186,6 +192,13 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
     <div className="split">
     <section aria-labelledby="create-composer-title" className="panel stack">
       <h2 id="create-composer-title">游戏创意</h2>
+      {(allowCustom || originalMode === "custom") && <label className="field">生成方式
+        <select value={mode} disabled={submitting} onChange={(event) => setMode(generationModeSchema.parse(event.target.value))}>
+          <option value="preset">预设玩法</option>
+          <option value="custom" disabled={!allowCustom}>自定义玩法</option>
+        </select>
+      </label>}
+      {!canSubmitMode && <p className="notice">当前账号暂不可提交自定义玩法，可切换到预设玩法。</p>}
       <label className="field"><span className="sr-only">游戏创意</span>
         <textarea id="game-idea" value={idea} maxLength={4000} disabled={submitting} onChange={(event) => setIdea(event.target.value)}
           rows={5} placeholder="描述玩法、角色、风格或获胜条件" />
@@ -215,7 +228,7 @@ export function CreateComposer({ limits, initialTaskId, editing }: {
       <p className="meta" id="attachment-limits">最多 {maxAttachments} 个附件。TXT、MD、PDF、PNG、JPEG、WebP 最大 10 MiB，MP4 最大 30 MiB。</p>
       <p className="meta">每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
       <div className={`actions ${styles.composerActions}`}>
-      <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput || lastSubmitted === inputKey}>
+      <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || !hasInput || !canSubmitMode || lastSubmitted === inputKey}>
         {submitting ? "提交中…" : lastSubmitted === inputKey ? "已提交" : currentGame ? "用编辑内容生成" : "生成游戏"}
       </button>
       {versionEndpoint && <>

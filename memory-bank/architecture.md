@@ -293,6 +293,11 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - Web 在提交和重试入口检查自定义开关与测试账号名单，提交时由服务端根据方式写入协议。[试用访问规则](../apps/web/src/generation/custom-access.ts) · [任务提交](../apps/web/src/generation/submit.ts)
 - 迁移为作品版本保存生成方式并约束协议组合。历史版本查询返回协议和方式，播放器比对授权协议与 manifest 协议。[版本迁移](../apps/web/drizzle/0022_generation-mode.sql) · [作品历史](../apps/web/src/games/owned-games.ts) · [播放授权](../apps/web/src/games/artifact-access.ts) · [播放器](../apps/web/src/games/player.tsx)
 
+## 第 54 步 Create 多模态输入
+
+- [Create 页面](../apps/web/app/create/page.tsx) 按当前账号下发入口可见性，[聊天输入](../apps/web/app/create/composer.tsx) 将生成方式与创意和附件引用一起提交。模式切换计入提交去重，附件继续通过私有上传确认。
+- [输入恢复](../apps/web/src/generation/version-input.ts) 为任务和草稿恢复模式及附件名称，[历史查询](../apps/web/src/generation/history.ts) 校验冻结快照，[我的作品](../apps/web/app/my-games/page.tsx) 展示任务的生成方式。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

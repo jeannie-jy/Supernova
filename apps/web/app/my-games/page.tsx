@@ -191,6 +191,7 @@ export default async function MyGamesPage({ searchParams }: {
           <h3>输入快照</h3>
           {detail.snapshot ? (
             <>
+              <p className="meta">生成方式 · {detail.snapshot.mode === "custom" ? "自定义玩法" : "预设玩法"}</p>
               <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detail.snapshot.idea}</p>
               {detail.snapshot.attachments.length > 0 && (
                 <ul aria-label="附件引用">

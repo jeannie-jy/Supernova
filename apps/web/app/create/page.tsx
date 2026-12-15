@@ -3,6 +3,7 @@ import { requireUser } from "../../src/auth/session";
 import { latestGenerationTask } from "../../src/generation/progress";
 import { CreateComposer } from "./composer";
 import { generationLimits } from "../../src/generation/submit";
+import { customGenerationAllowed } from "../../src/generation/custom-access";
 import { taskInput, versionInput } from "../../src/generation/version-input";
 import { remixDraft } from "../../src/games/remix";
 import Link from "next/link";
@@ -48,7 +49,8 @@ export default async function CreatePage({
       )}
       {canGenerate && (game || version) && !editing && <p className="notice">此版本没有可编辑的创意快照。</p>}
       {remix && <p className="notice">原作《{remix.attribution.title}》 · 作者 {remix.attribution.author}</p>}
-      {canGenerate && <CreateComposer key={editing?.version ?? requestedTaskId ?? editing?.game ?? "new"} limits={generationLimits()} initialTaskId={taskId} editing={editing} />}
+      {canGenerate && <CreateComposer key={editing?.version ?? requestedTaskId ?? editing?.game ?? "new"} limits={generationLimits()}
+        initialTaskId={taskId} editing={editing} allowCustom={customGenerationAllowed(user.id)} />}
         <div><Link className="btn" href="/my-games?view=tasks">查看生成任务历史</Link></div>
         </div>
       </main>

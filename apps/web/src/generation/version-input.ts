@@ -27,7 +27,7 @@ async function nameAttachments(userId: string, input: z.infer<typeof versionInpu
   const records = refs.length ? await db.select({ id: uploads.id, name: uploads.filename })
     .from(uploads).where(and(eq(uploads.userId, userId), eq(uploads.status, "ready"), inArray(uploads.id, refs))) : [];
   const names = new Map(records.map(({ id, name }) => [id, name]));
-  return { idea: input.idea, attachments: input.attachments.map((ref) => ({ ...ref, name: names.get(ref.id) })) };
+  return { mode: input.mode, idea: input.idea, attachments: input.attachments.map((ref) => ({ ...ref, name: names.get(ref.id) })) };
 }
 
 export async function taskInput(userId: string, taskId: string) {
