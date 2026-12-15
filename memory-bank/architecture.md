@@ -391,3 +391,5 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [试玩服务](../infra/game-check/server.mjs) 为整组自定义用例提供 30 秒外层时限。[源码 Agent](../apps/worker/src/custom-game-generation.ts) 指定 Phaser Canvas 和固定的逻辑尺寸，避免无头 Chromium 中 WebGL framebuffer 启动故障。
 
 - [发布表单服务](../apps/web/src/games/publication.ts) 用自定义策划规格预填公开资料和按键说明。[构建服务](../infra/custom-build/server.mjs) 将 esbuild 的 Go 调度并发固定为 2，适配容器 CPU 与进程限额。
+
+- [Compose](../compose.yaml) 为两个隔离服务启用 init 以回收子进程。[玩法验收节点](../apps/worker/src/custom-game-test.ts) 在缺少规则覆盖、声明外按键或胜负重开断言时让测试 Agent 修正一次用例，再决定是否返修候选。
