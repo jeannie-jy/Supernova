@@ -30,7 +30,16 @@ const browser = await chromium.launch({ args: ["--disable-dev-shm-usage", "--dis
 try {
   const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 900, height: 700 } });
   const page = await context.newPage();
-  if (snake) await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  if (snake) {
+    await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+    await page.addInitScript(() => {
+      let seed = 20261215;
+      Math.random = () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+    });
+  }
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === host && url.pathname === "/") return route.fulfill({
@@ -85,7 +94,7 @@ try {
       await frame.locator("body").evaluate((body) => { body.tabIndex = 0; body.focus(); });
       await page.keyboard.press(browserKey, { delay });
     };
-    let screenshot = snake ? await verifySnake({ page, frame, state, press, capture, snake }) : undefined;
+    let screenshot = snake ? await verifySnake({ page, frame, state, press, capture, startFresh, snake }) : undefined;
     if (specification) {
       if (snake) {
         await page.clock.resume();

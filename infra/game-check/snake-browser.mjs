@@ -30,31 +30,39 @@ async function readBoard(frame, { columns, rows }) {
 
 // Search simulated moves while steering the live game exclusively with keyboard events.
 function route(body, direction, fruit, outside, objective) {
-  const queue = [{ body, direction, path: [] }];
+  const remaining = ([x, y]) => objective === "fruit" ? Math.abs(x - fruit[0]) + Math.abs(y - fruit[1]) : 0;
+  const buckets = new Map([[remaining(body[0]), [{ body, direction, path: [] }]]]);
   const visited = new Set();
-  for (let index = 0; index < queue.length && index < 10_000; index++) {
-    const current = queue[index];
-    if (current.path.length === 50) continue;
-    for (const nextDirection of [current.direction, (current.direction + 1) % 4, (current.direction + 3) % 4]) {
-      const next = move(current.body[0], nextDirection);
-      const path = [...current.path, nextDirection];
-      const eating = sameCell(next, fruit);
-      const occupied = eating ? current.body : current.body.slice(0, -1);
-      const hitWall = outside(next);
-      const hitBody = occupied.some((item) => sameCell(next, item));
-      if ((objective === "wall" && hitWall) || (objective === "self" && !hitWall && hitBody) ||
-          (objective === "fruit" && eating && !hitWall && !hitBody)) return path;
-      if (hitWall || hitBody || eating) continue;
-      const body = [next, ...occupied];
-      const key = nextDirection + ":" + body.map(cellId).join(";");
-      if (visited.has(key)) continue;
+  let explored = 0;
+  for (let priority = remaining(body[0]); priority <= 50 && explored < 10_000; priority++) {
+    const queue = buckets.get(priority);
+    if (!queue) continue;
+    for (let index = 0; index < queue.length && explored < 10_000; index++) {
+      const current = queue[index];
+      const key = current.direction + ":" + current.body.map(cellId).join(";");
+      if (visited.has(key) || current.path.length === 50) continue;
       visited.add(key);
-      queue.push({ body, direction: nextDirection, path });
+      explored++;
+      for (const nextDirection of [current.direction, (current.direction + 1) % 4, (current.direction + 3) % 4]) {
+        const next = move(current.body[0], nextDirection);
+        const path = [...current.path, nextDirection];
+        const eating = sameCell(next, fruit);
+        const occupied = eating ? current.body : current.body.slice(0, -1);
+        const hitWall = outside(next);
+        const hitBody = occupied.some((item) => sameCell(next, item));
+        if ((objective === "wall" && hitWall) || (objective === "self" && !hitWall && hitBody) ||
+            (objective === "fruit" && eating && !hitWall && !hitBody)) return path;
+        if (hitWall || hitBody || eating) continue;
+        const score = path.length + remaining(next);
+        const target = buckets.get(score) ?? [];
+        if (!buckets.has(score)) buckets.set(score, target);
+        target.push({ body: [next, ...occupied], direction: nextDirection, path });
+      }
     }
   }
 }
 
-export async function verifySnake({ page, frame, state, press, capture, snake }) {
+export async function verifySnake({ page, frame, state, press, capture, startFresh, snake }) {
   const board = snake.board ?? defaultBoard;
   const { columns, rows, head, firstFruit } = board;
   const { intervalMs, initialCells, cellsPerFruit, gridId, growthId, fruitId, endingId } = snake;
@@ -131,8 +139,10 @@ export async function verifySnake({ page, frame, state, press, capture, snake })
       restarted?.body.some((cell) => !original.slice(1).some((part) => sameCell(part, cell))) ||
       restarted.fruit.length !== 1 || !sameCell(restarted.fruit[0], firstFruit)) fail(endingId);
   if (snake.wall && snake.self) {
-    await page.reload({ timeout: 4_000 });
-    await page.clock.runFor(150);
+    await page.clock.resume();
+    await startFresh();
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.pauseAt(new Date(now + 100));
     await assertBoard(original, firstFruit, 0);
     body = original;
     direction = heading;

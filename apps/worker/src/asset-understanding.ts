@@ -90,7 +90,7 @@ export function interpretAssets(client: OpenAI): Interpret {
       tools: [],
       max_output_tokens: 1800,
       text: { format: zodTextFormat(assetContext, "asset_context") },
-    }, { signal });
+    }, { signal, timeout: 90_000 });
     if (response.output.some((item) => item.type !== "message" && item.type !== "reasoning")) {
       throw new Error("Asset interpretation requested an unavailable tool.");
     }
