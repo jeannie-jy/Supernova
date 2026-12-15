@@ -34,7 +34,10 @@ export function SiteHeader({ active, signedIn = false, mode = "site", actions }:
   return (
     <header className="site-header">
       <div className="site-header-inner">
-        <Link href="/" className="wordmark"><span className="brand-mark" aria-hidden="true" />Supernova</Link>
+        <Link href="/" className="wordmark">
+          <img className="brand-mark" src="/icon.png" width={36} height={36} alt="" />
+          Supernova
+        </Link>
         {mode === "site" ? (
           <>
             <nav aria-label="主导航" className="site-nav"><MainLinks active={active} /></nav>
