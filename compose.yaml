@@ -110,6 +110,7 @@ services:
       context: .
       dockerfile: infra/game-check/Dockerfile
     networks: [game-checking]
+    init: true
     read_only: true
     tmpfs: ["/tmp:size=192m,mode=1777"]
     mem_limit: 768m
@@ -123,6 +124,7 @@ services:
       context: .
       dockerfile: infra/custom-build/Dockerfile
     networks: [custom-building]
+    init: true
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]
     mem_limit: 384m
