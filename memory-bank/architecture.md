@@ -323,6 +323,11 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [源码生成](../apps/worker/src/custom-game-generation.ts) 校验受控文件集和素材引用，将源码按摘要写入私有对象存储。[素材阶段](../apps/worker/src/game-images.ts) 验证图片并审核，自定义附件帧从已审核的输入快照及上传归属解析。
 - [生成节点分发](../apps/worker/src/generation-pipeline.ts) 选择 v2 源码生成器，继续使用编排器控制调用额度、素材处理与状态记录。
 
+## 第 60 步玩法验收
+
+- [测试描述](../packages/shared/src/custom-game-checks.ts) 限制输入动作、次数及可观察条件。[测试节点](../apps/worker/src/custom-game-test.ts) 将规格与源码交给测试 Agent 并检查规则覆盖，浏览器读取已审核资源。
+- [试玩执行器](../infra/game-check/custom-browser.mjs) 以真实键盘输入执行受控步骤，检查游戏容器里可见的文字与运行结果。每个测试用例及重开从新的运行帧开始。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

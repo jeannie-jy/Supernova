@@ -22,6 +22,7 @@ export {
 } from "./game-contract.js";
 export { publicationMetadata } from "./publication.js";
 export { customGamePlanSchema, validateCustomGamePlan, type CustomGamePlan } from "./custom-game-plan.js";
+export { customGameChecks } from "./custom-game-checks.js";
 export {
   generationDraftInputSchema, generationModeSchema, generationProtocolSchema, generationSnapshotSchema,
   protocolForMode, type GenerationMode,
