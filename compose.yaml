@@ -78,7 +78,7 @@ services:
       OPENAI_TRANSCRIPTION_MODEL: ${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}
       GENERATION_MODEL_CALL_LIMIT: ${GENERATION_MODEL_CALL_LIMIT:-120}
       GENERATION_PRICING_JSON: ${GENERATION_PRICING_JSON:-}
-    networks: [default, attachment-parsing, game-checking]
+    networks: [default, attachment-parsing, game-checking, custom-building]
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,6 +113,24 @@ services:
     pids_limit: 128
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+  custom-build:
+    build:
+      context: .
+      dockerfile: infra/custom-build/Dockerfile
+    networks: [custom-building]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 48
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r => { if (!r.ok) process.exitCode = 1 })"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   postgres:
     image: postgres:17-bookworm
@@ -179,4 +197,6 @@ networks:
   attachment-parsing:
     internal: true
   game-checking:
+    internal: true
+  custom-building:
     internal: true
