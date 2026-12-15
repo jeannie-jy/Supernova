@@ -1,10 +1,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { buildGeneratedGame, packVerifiedCustomGame } from "./game-build.js";
-import { savedCustomVerification } from "./custom-game-test.js";
+import { customScreenshotKey, savedCustomVerification } from "./custom-game-test.js";
 import { recordGenerationEvent } from "./generation-events.js";
 import { withTransaction } from "./generation-lease.js";
 import type { WorkflowStage } from "./generation-workflow.js";
@@ -39,6 +40,12 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
       screenshotSha256 ??= evidence?.screenshotSha256;
       if ((custom || gameplay) && !screenshotSha256) throw new Error("Game verification screenshot is required.");
       const { manifest, manifestHash, manifestObjectKey } = await uploadVersion(directory, store, candidate.gameId);
+      if (screenshotSha256) {
+        const bytes = await store.read(customScreenshotKey(attemptId, screenshotSha256));
+        if (!bytes || createHash("sha256").update(bytes).digest("hex") !== screenshotSha256) {
+          throw new Error("Game verification screenshot digest does not match.");
+        }
+      }
       signal?.throwIfAborted();
       await withTransaction(pool, async (tx) => {
         const { rows: [attempt] } = await tx.query<{ task_id: string; game_id: string }>(`
@@ -65,6 +72,7 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
             screenshotSha256,
             endingMode: gameplay?.spec.ending.mode,
             gameplaySha256: gameplay?.sha256,
+            ruleIds: gameplay && (evidence?.ruleIds ?? [...gameplay.spec.rules.map(({ id }) => id), gameplay.spec.ending.id]),
           }) : null,
         ]);
         const recorded = await recordGenerationEvent(tx, attemptId, leaseGeneration, { stage, kind: "completed" });

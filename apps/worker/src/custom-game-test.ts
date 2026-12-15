@@ -26,6 +26,7 @@ export const savedCustomVerification = z.object({
   bundleSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   screenshotSha256: screenshotDigest.optional(),
   endingMode: z.enum(["finite", "endless"]).optional(),
+  ruleIds: z.array(z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/)).max(25).optional(),
 });
 const buildFeedback = {
   dependencies: "Use only Phaser or relative imports to the submitted files.",
@@ -125,7 +126,9 @@ export function customGameTestStage(pool: Pool, store: ObjectStore, client: Open
       await store.putIfAbsent(customScreenshotKey(attemptId, screenshotSha256), bytes, "image/png");
     }
     const failedRule = spec.plan.acceptance.find(({ ruleId }) => ruleId === result.ruleId);
-    return complete({ result, endingMode, bundleSha256: build.sha256, screenshotSha256, feedback: result.passed ? undefined :
+    return complete({
+      result, endingMode, ruleIds: result.passed ? [...ruleIds, ...independentlyChecked] : undefined,
+      bundleSha256: build.sha256, screenshotSha256, feedback: result.passed ? undefined :
       failedRule ? `Fix rule ${failedRule.ruleId}: ${failedRule.expected}`.slice(0, 400) :
         "Fix the browser startup and show the initial playable state before reporting a result." });
   };

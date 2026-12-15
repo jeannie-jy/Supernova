@@ -193,6 +193,13 @@ export default async function MyGamesPage({ searchParams }: {
           {detail.snapshot ? (
             <>
               <p className="meta">生成方式 · {detail.snapshot.mode === "custom" ? "自定义玩法" : "预设玩法"}</p>
+              {detail.snapshot.gameplay && <details>
+                <summary>提交前确认的玩法 · {detail.snapshot.gameplay.spec.title}</summary>
+                <p>{detail.snapshot.gameplay.spec.ending.mode === "endless" ? "无尽玩法" : "有通关条件"}</p>
+                <p className="meta">分析 {detail.snapshot.gameplay.analysisId} · 能力表 v{detail.snapshot.gameplay.capabilityVersion}</p>
+                <ul>{[...detail.snapshot.gameplay.spec.rules, detail.snapshot.gameplay.spec.ending].map(({ id, acceptance }) =>
+                  <li key={id}>{id} · {acceptance.expected}</li>)}</ul>
+              </details>}
               <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detail.snapshot.idea}</p>
               {detail.snapshot.attachments.length > 0 && (
                 <ul aria-label="附件引用">
@@ -214,6 +221,7 @@ export default async function MyGamesPage({ searchParams }: {
                     ? generationErrors[attempt.failureCode as keyof typeof generationErrors] : generationErrors.internal_error
                 }</p>}
                 {attempt.versionId && <p><Link href={`/preview/${detail.gameId}/${attempt.versionId}`}>预览版本 {attempt.versionNo}</Link></p>}
+                {attempt.failedRules.length > 0 && <p>验收失败规则 · {attempt.failedRules.join("、")}</p>}
                 {attempt.events.length > 0 && <details>
                   <summary>近期执行日志</summary>
                   <ol>{attempt.events.map((event) => <li key={event.seq}>

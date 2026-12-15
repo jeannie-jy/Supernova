@@ -25,7 +25,7 @@ export async function governanceQueues(closed: boolean) {
     db.select().from(inputReviews).where(eq(inputReviews.decision, "needs_review")).orderBy(desc(inputReviews.createdAt)).limit(50),
     db.select().from(publicationRequests).where(or(eq(publicationRequests.status, "needs_review"),
       and(eq(publicationRequests.status, "rejected"), inArray(publicationRequests.reviewReason,
-        ["版本资料或清单校验失败。", "游戏包资源校验失败。", "封面素材不可用。"]))))
+        ["版本资料或清单校验失败。", "游戏包资源校验失败。", "封面素材不可用。", "游戏版本的测试证据校验失败。"]))))
       .orderBy(desc(publicationRequests.createdAt)).limit(50),
     db.select({ taskId: generationTasks.id, gameId: generationTasks.gameId, failure: generationAttempts.failureCode })
       .from(generationTasks).innerJoin(generationAttempts, and(eq(generationAttempts.taskId, generationTasks.id), eq(generationAttempts.status, "failed")))

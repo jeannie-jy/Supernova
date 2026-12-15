@@ -8,14 +8,15 @@ function stageKey(stage: GenerationStage, revision: number) {
   return revision ? stage + ":" + revision : stage;
 }
 
-export async function readStageResult<T>(pool: Pool, attemptId: string, stage: GenerationStage, schema: z.ZodType<T>, revision = 0) {
+export async function readStageResult<T>(pool: Pool, attemptId: string, stage: GenerationStage, schema: z.ZodType<T>, revision = 0,
+  expectedGameplay = frozenGameplay.getStore()?.sha256) {
   const { rows: [row] } = await pool.query<{ result: unknown }>(
     "select result from generation_stage_results where attempt_id = $1 and stage = $2", [attemptId, stageKey(stage, revision)],
   );
   if (!row) return undefined;
   if (!row.result || typeof row.result !== "object") return schema.parse(row.result);
   const { gameplaySha256, ...result } = row.result as Record<string, unknown>;
-  if (gameplaySha256 !== frozenGameplay.getStore()?.sha256) throw new Error("Stage result gameplay digest does not match.");
+  if (gameplaySha256 !== expectedGameplay) throw new Error("Stage result gameplay digest does not match.");
   return schema.parse(result);
 }
 

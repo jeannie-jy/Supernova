@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { customGamePlanSchema, generationModeSchema } from "@supernova/shared";
+import { generationModeSchema } from "@supernova/shared";
 import { z } from "zod";
 import { db } from "../db";
-import { games, gameVersions, generationStageResults, uploads, users } from "../db/schema";
+import { games, gameVersions, uploads, users } from "../db/schema";
 
 const publicSource = z.object({
   title: z.string().min(1).max(80),
@@ -30,17 +30,13 @@ export async function createRemix(userId: string, gameId: string, versionId: str
   return db.transaction(async (tx) => {
     const [source] = await tx.select({
       metadata: games.publishedMetadata, author: users.displayName, resources: gameVersions.resourceIndex,
-      mode: gameVersions.generationMode, plan: generationStageResults.result,
     }).from(games).innerJoin(users, eq(users.id, games.ownerId)).innerJoin(gameVersions, and(
       eq(gameVersions.gameId, games.id), eq(gameVersions.id, games.currentPublishedVersionId),
-    )).leftJoin(generationStageResults, and(eq(generationStageResults.attemptId, gameVersions.attemptId),
-      eq(generationStageResults.stage, "plan_game")))
+    ))
       .where(and(eq(games.id, gameId), eq(games.visibility, "published"), eq(gameVersions.id, versionId)))
       .for("share", { of: games });
     const metadata = publicSource.safeParse(source?.metadata).data;
     if (!source || !metadata) return undefined;
-    const plan = source.mode === "custom" ? z.object({ plan: customGamePlanSchema }).safeParse(source.plan).data?.plan : undefined;
-    if (source.mode === "custom" && (!plan || plan.unsupportedReason)) return undefined;
 
     const resources = Array.isArray(source.resources) ? source.resources : [];
     const images = resources.flatMap((resource) => reusableImages.safeParse([resource]).data ?? []).slice(0, 3);
@@ -53,13 +49,9 @@ export async function createRemix(userId: string, gameId: string, versionId: str
     const seed = {
       attribution: { gameId, title: metadata.title, author: source.author },
       draft: {
-        mode: source.mode,
+        mode: "preset",
         idea: [
           `Remix《${metadata.title}》`, metadata.description, metadata.instructions,
-          ...(plan ? [
-            `胜利条件 · ${plan.winCondition}`, `失败条件 · ${plan.loseCondition}`,
-            ...plan.rules.map(({ trigger, transition }) => `${trigger} → ${transition}`),
-          ] : []),
         ].join("\n\n").slice(0, 4000),
         attachments: attachments.map((attachment) => ({ ...attachment, purpose: "原作公开素材参考" })),
       },
