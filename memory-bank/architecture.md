@@ -318,6 +318,11 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - [运行环境配置](../infra/runtime/Caddyfile) 设置内容与权限策略。[运行帧加载器](../infra/runtime/public/runner.js) 验证 v2 字节和摘要，并切换到只允许本地 Blob 的资源策略。[播放器](../apps/web/src/games/player.tsx) 传递已登记资源的完整性信息。
 - [测试服务](../infra/game-check/server.mjs) 对独立试玩进程组设置外部超时，[自定义浏览器进程](../infra/game-check/custom-browser.mjs) 加载沙箱运行帧并限制请求路由。
 
+## 第 59 步自定义代码与素材
+
+- [源码生成](../apps/worker/src/custom-game-generation.ts) 校验受控文件集和素材引用，将源码按摘要写入私有对象存储。[素材阶段](../apps/worker/src/game-images.ts) 验证图片并审核，自定义附件帧从已审核的输入快照及上传归属解析。
+- [生成节点分发](../apps/worker/src/generation-pipeline.ts) 选择 v2 源码生成器，继续使用编排器控制调用额度、素材处理与状态记录。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)

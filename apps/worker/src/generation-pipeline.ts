@@ -5,8 +5,9 @@ import { PgBoss } from "pg-boss";
 import { attachmentLoader, assetUnderstandingStage } from "./asset-understanding.js";
 import { dashscopeMedia } from "./dashscope-media.js";
 import { customGamePlanningStage } from "./custom-game-planning.js";
+import { customGameGenerationStage, customGameMaterials } from "./custom-game-generation.js";
 import { finalizeGameStage } from "./finalize-game.js";
-import { gameGenerationStage } from "./game-generation.js";
+import { gameGenerationStage, generatedGame } from "./game-generation.js";
 import { gameImagesStage } from "./game-images.js";
 import { gamePlanningStage } from "./game-planning.js";
 import { gameTestStage } from "./game-test.js";
@@ -16,6 +17,7 @@ import { startGenerationConsumer } from "./generation-consumer.js";
 import { createInputReview, moderateInput, type InputModerator } from "./input-review.js";
 import { startPublicationConsumer } from "./publication-consumer.js";
 import { budgetedModelFetch } from "./model-budget.js";
+import { readStageResult } from "./stage-results.js";
 import { createArtifactStore } from "./version-artifacts.js";
 
 export async function startGenerationPipeline(pool: Pool) {
@@ -62,11 +64,17 @@ export async function startGenerationPipeline(pool: Pool) {
     understand_assets: assetUnderstandingStage(pool, responses, load),
     plan_game: gamePlanningStage(pool, responses),
     generate_game: gameGenerationStage(pool, responses),
-    generate_images: gameImagesStage(pool, openai, store, media?.image, moderate),
+    generate_images: gameImagesStage(pool, openai, store, media?.image, moderate, async (attemptId, revision, protocol) => {
+      if (protocol === 2) return customGameMaterials(pool, load, attemptId, revision);
+      const game = await readStageResult(pool, attemptId, "generate_game", generatedGame, revision);
+      if (!game) throw new GenerationFailure("invalid_game_rules");
+      return game;
+    }),
     test_game: gameTestStage(pool, store, responses, GAME_CHECK_URL),
     register_version: finalizeGameStage(pool, store),
   };
   const customPlan = customGamePlanningStage(pool, responses);
+  const customGenerate = customGameGenerationStage(pool, responses, store);
   const boss = new PgBoss({
     host: process.env.DATABASE_HOST,
     database: process.env.POSTGRES_DB,
@@ -79,7 +87,8 @@ export async function startGenerationPipeline(pool: Pool) {
   await startGenerationConsumer(pool, boss, async (stage, id, signal, leaseGeneration, context) => {
     if (context?.protocolVersion === 2) {
       if (stage === "plan_game") return customPlan(stage, id, signal, leaseGeneration, context);
-      if (stage === "generate_game") throw new GenerationFailure("temporarily_unavailable");
+      if (stage === "generate_game") return customGenerate(stage, id, signal, leaseGeneration, context);
+      if (stage === "test_game") throw new GenerationFailure("temporarily_unavailable");
     }
     if (stage !== "queued" && stage !== "build_game") {
       return handlers[stage](stage, id, signal, leaseGeneration, context);

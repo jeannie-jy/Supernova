@@ -7,13 +7,15 @@ import { gamePlan } from "./game-planning.js";
 import type { WorkflowStage } from "./generation-workflow.js";
 import { readStageResult, saveStageResult } from "./stage-results.js";
 
-export const generatedGame = z.strictObject({
-  rules: gameRulesSchema,
-  images: z.array(z.strictObject({
+export const imageRequests = z.array(z.strictObject({
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
     role: z.enum(["character", "item", "background"]),
     description: z.string().trim().min(1).max(800),
-  })).max(3),
+})).max(3);
+
+export const generatedGame = z.strictObject({
+  rules: gameRulesSchema,
+  images: imageRequests,
 });
 
 type GeneratedGame = z.infer<typeof generatedGame>;
