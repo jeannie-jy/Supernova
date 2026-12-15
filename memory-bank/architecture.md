@@ -348,6 +348,10 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - [试玩执行器](../infra/game-check/custom-browser.mjs) 截取通过断言的通关画面，[测试节点](../apps/worker/src/custom-game-test.ts) 在私有区保存其摘要和对象。[发布消费者](../apps/worker/src/publication-consumer.ts) 在自动和人工批准前验证版本证据及资源完整性，并在自动路径审核截图。
 
+## 第 66 步自定义玩法 Remix
+
+- [Remix 服务](../apps/web/src/games/remix.ts) 在事务中校验当前公开版本和派生授权，将来源规则的可复用描述与模式写进草稿。同一事务登记已获授权的图片引用，并保留源版本署名。
+
 ## Bento Web 界面 · 共享基础与发现
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)
