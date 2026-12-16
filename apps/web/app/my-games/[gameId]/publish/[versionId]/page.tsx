@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "../../../../../src/auth/session";
 import { SiteHeader } from "../../../../../src/ui/site-header";
-import { privateCoverPreviews } from "../../../../../src/games/artifact-access";
 import { PublishForm } from "./form";
 import { publicationLabels } from "../../../../../src/games/owned-games";
 import { publicationForm, publicationMetadata, submitPublication } from "../../../../../src/games/publication";
@@ -22,14 +21,12 @@ export default async function PublishPage({ params, searchParams }: {
   const state = await publicationForm(user.id, gameId, versionId);
   if (!state) notFound();
 
-  const covers = await privateCoverPreviews(user.id, gameId, versionId).catch(() => []);
-
   async function submit(_message: string, data: FormData) {
     "use server";
     const owner = await requireUser(destination);
     const metadata = publicationMetadata.safeParse({
       title: data.get("title"), description: data.get("description"),
-      instructions: data.get("instructions"), coverAssetId: data.get("cover") || null,
+      instructions: data.get("instructions"), coverAssetId: null,
       allowRemix: data.get("allowRemix") === "on",
     });
     if (!metadata.success) return "请检查必填字段和文字长度。";
@@ -49,7 +46,7 @@ export default async function PublishPage({ params, searchParams }: {
         {state.status && <p className={`notice ${state.status === "rejected" ? "notice-error" : ""}`} role="status">
           {publicationLabels[state.status]}{state.reason && <> · {state.reason}</>}
         </p>}
-        <PublishForm action={submit} values={state.values} coverIds={state.covers} covers={covers} initialError={error}
+        <PublishForm action={submit} values={state.values} coverUrl={`/api/games/${gameId}/versions/${versionId}/cover`} initialError={error}
           checking={state.status === "pending" || state.status === "checking" || state.status === "needs_review"}
           updatesPublished={state.updatesPublished} />
       </main>

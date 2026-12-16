@@ -195,7 +195,8 @@ async function verifyPixelPlatformer(page, rules) {
 
 createServer({ requestTimeout: 15_000 }, async (request, response) => {
   const reply = (status, body) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
-  const custom = request.url === "/test-custom";
+  const cover = request.url === "/capture-cover";
+  const custom = cover || request.url === "/test-custom";
   if (request.method !== "POST" || (!custom && request.url !== "/test")) return reply(404, {});
   if (custom ? customBusy : busy) return reply(503, {});
   const size = Number(request.headers["content-length"]);
@@ -212,7 +213,8 @@ createServer({ requestTimeout: 15_000 }, async (request, response) => {
       chunks.push(chunk);
     }
     const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    if (custom) return reply(200, await verifyCustom(data));
+    if (cover && ![1, 2].includes(data.protocolVersion)) return reply(400, {});
+    if (custom) return reply(200, await verifyCustom({ ...data, cover }));
     const reason = await Promise.race([
       verify(data),
       new Promise((_, reject) => {

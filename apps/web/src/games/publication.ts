@@ -9,7 +9,6 @@ import { getBoss } from "../generation/submit";
 
 export { publicationMetadata };
 
-const imageResources = z.array(z.object({ id: z.string().optional(), mediaType: z.string() })).catch([]);
 const planned = z.object({ plan: z.object({
   title: z.string(), premise: z.string(), mode: z.string(),
   pixelLevel: z.object({ guardianHealth: z.number().nullable() }).optional(),
@@ -17,7 +16,7 @@ const planned = z.object({ plan: z.object({
 
 export async function publicationForm(userId: string, gameId: string, versionId: string) {
   const [version] = await db.select({
-    resources: gameVersions.resourceIndex, visibility: games.visibility, plan: generationStageResults.result,
+    visibility: games.visibility, plan: generationStageResults.result,
     number: gameVersions.versionNo, currentVersion: games.currentPublishedVersionId,
   }).from(gameVersions).innerJoin(games, eq(gameVersions.gameId, games.id)).leftJoin(generationStageResults, and(
     eq(generationStageResults.attemptId, gameVersions.attemptId), eq(generationStageResults.stage, "plan_game"),
@@ -28,7 +27,6 @@ export async function publicationForm(userId: string, gameId: string, versionId:
     .orderBy(desc(publicationRequests.publicationRevision), desc(publicationRequests.id)).limit(1);
   const plan = planned.safeParse(version.plan).data?.plan;
   const customPlan = z.object({ plan: customGamePlanSchema }).safeParse(version.plan).data?.plan;
-  const covers = coverOptions(version.resources);
   const values = publicationMetadata.safeParse(saved?.metadataSnapshot).data ?? {
     title: customPlan?.title ?? plan?.title ?? "未命名作品",
     description: customPlan?.premise ?? plan?.premise ?? "",
@@ -36,17 +34,11 @@ export async function publicationForm(userId: string, gameId: string, versionId:
       ? customPlan.controls.map(({ key, action }) => `${key} · ${action}`).join("\n").slice(0, 500)
       : plan?.pixelLevel?.guardianHealth ? "方向键移动，空格跳跃，J 攻击，R 重开。击败守卫后拾取星核并抵达终点。"
         : plan?.mode === "platformer" ? "方向键移动，空格跳跃，R 重开。" : "使用方向键移动。",
-    coverAssetId: covers[0] ?? null,
+    coverAssetId: null,
     allowRemix: false,
   };
-  return { values, covers, status: saved?.status, reason: saved?.reviewReason,
+  return { values, status: saved?.status, reason: saved?.reviewReason,
     number: version.number, updatesPublished: version.visibility === "published" && version.currentVersion !== versionId };
-}
-
-function coverOptions(index: unknown) {
-  return imageResources.parse(index).flatMap(({ id, mediaType }) =>
-    id && mediaType.startsWith("image/") ? [id] : [],
-  );
 }
 
 export async function submitPublication(
@@ -59,9 +51,9 @@ export async function submitPublication(
       .from(games).where(and(eq(games.id, gameId), eq(games.ownerId, userId))).for("update");
     if (!game || game.visibility === "restricted") return false;
     if (editingPublished && (game.visibility !== "published" || game.currentVersion !== versionId)) return false;
-    const [version] = await tx.select({ resources: gameVersions.resourceIndex }).from(gameVersions)
+    const [version] = await tx.select({ id: gameVersions.id }).from(gameVersions)
       .where(and(eq(gameVersions.id, versionId), eq(gameVersions.gameId, gameId)));
-    if (!version || (metadata.coverAssetId && !coverOptions(version.resources).includes(metadata.coverAssetId))) return false;
+    if (!version) return false;
     const revision = game.revision + 1;
     await tx.update(games).set({ publicationRevision: revision }).where(eq(games.id, gameId));
     await tx.update(publicationRequests).set({ status: "superseded" }).where(and(

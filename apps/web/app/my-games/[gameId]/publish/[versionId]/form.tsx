@@ -2,27 +2,25 @@
 
 import { useActionState, useState } from "react";
 import styles from "../../../library.module.css";
+import { VersionCover } from "../../../../../src/ui/version-cover";
 
 type Values = {
   title: string;
   description: string;
   instructions: string;
-  coverAssetId: string | null;
   allowRemix: boolean;
 };
 
-export function PublishForm({ action, values, coverIds, covers, initialError, checking, updatesPublished }: {
+export function PublishForm({ action, values, coverUrl, initialError, checking, updatesPublished }: {
   action: (previous: string, data: FormData) => Promise<string>;
   values: Values;
-  coverIds: string[];
-  covers: { id?: string; url: string }[];
+  coverUrl: string;
   initialError?: string;
   checking: boolean;
   updatesPublished: boolean;
 }) {
   const [error, submit, pending] = useActionState(action, initialError ? "请检查必填字段和文字长度。" : "");
-  const [draft, setDraft] = useState({ ...values, coverAssetId: values.coverAssetId ?? "" });
-  const preview = draft.coverAssetId ? covers.find(({ id }) => id === draft.coverAssetId)?.url : undefined;
+  const [draft, setDraft] = useState(values);
 
   return (
     <form action={submit} className={`split ${styles.publish}`}>
@@ -46,12 +44,7 @@ export function PublishForm({ action, values, coverIds, covers, initialError, ch
       </section>
       <section className="panel stack">
         <h2>封面预览</h2>
-        <img className={styles.publishCover} src={preview ?? "/design/orbit.webp"} alt={preview ? "已选择的封面素材" : "默认封面示意"} referrerPolicy="no-referrer" />
-        <label className="field">封面素材<select name="cover" value={draft.coverAssetId}
-          onChange={(event) => setDraft({ ...draft, coverAssetId: event.target.value })}>
-          <option value="">使用默认封面</option>
-          {coverIds.map((id) => <option value={id} key={id}>{id}</option>)}
-        </select></label>
+        <VersionCover className={styles.publishCover} src={coverUrl} eager />
         {updatesPublished && <p className="notice">检查通过后，公开链接才会切换至此版本。</p>}
         {checking && <p className="meta">可刷新页面查看最新审核结果。</p>}
       </section>

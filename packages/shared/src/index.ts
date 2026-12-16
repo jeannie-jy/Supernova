@@ -21,7 +21,7 @@ export {
   type GameManifest,
   type GameRules,
 } from "./game-contract.js";
-export { publicationMetadata } from "./publication.js";
+export { legacyCoverKey, publicationMetadata, versionScreenshotKey } from "./publication.js";
 export { customGamePlanSchema, customPlanFromGameplay, validateCustomGamePlan, type CustomGamePlan } from "./custom-game-plan.js";
 export { customCheckTime, customGameChecks, missingGameplayChecks } from "./custom-game-checks.js";
 export { gameplaySpecSchema, validateGameplaySources, type GameplaySpec, type GameplayAttachment } from "./gameplay-spec.js";

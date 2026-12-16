@@ -14,8 +14,6 @@ export const publicationLabels = {
 
 const titleSchema = z.object({ title: z.string().trim().min(1) });
 const planTitleSchema = z.object({ plan: titleSchema });
-const coverSchema = z.string().refine((url) => /^https?:\/\//i.test(url) || /^\/(?![/\\])/.test(url));
-const coverMetadata = z.object({ coverUrl: coverSchema });
 
 function gameTitle(metadata: unknown, id: string, plan?: unknown) {
   return titleSchema.safeParse(metadata).data?.title ?? planTitleSchema.safeParse(plan).data?.plan.title ?? `作品 ${id.slice(0, 8)}`;
@@ -48,7 +46,6 @@ export async function listOwnedGames(userId: string) {
     return {
       ...game, updatedAt, latestVersion: version?.id, latestTask: task,
       title: gameTitle(metadata, game.id, version?.plan),
-      coverUrl: coverMetadata.safeParse(metadata).data?.coverUrl,
     };
   });
 }

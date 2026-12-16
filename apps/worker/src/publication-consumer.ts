@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { generationSnapshotSchema, manifestSchema, publicationMetadata } from "@supernova/shared";
+import { generationSnapshotSchema, legacyCoverKey, manifestSchema, publicationMetadata, versionScreenshotKey } from "@supernova/shared";
 import type { Pool } from "pg";
 import type { PgBoss } from "pg-boss";
 import { z } from "zod";
 import { withTransaction } from "./generation-lease.js";
-import { customScreenshotKey, savedCustomVerification } from "./custom-game-test.js";
+import { savedCustomVerification } from "./custom-game-test.js";
 import type { InputModerator } from "./input-review.js";
 import type { ObjectStore } from "./version-artifacts.js";
 import { readStageResult } from "./stage-results.js";
@@ -42,7 +42,7 @@ export async function readPublicationScreenshot(
   const gameplay = snapshot.data?.gameplay;
   const hasGameplay = Boolean(candidate.input_snapshot && typeof candidate.input_snapshot === "object" && "gameplay" in candidate.input_snapshot);
   if (hasGameplay && (!gameplay || !verifiedGameplay(gameplay))) return null;
-  if (preset && !gameplay) return undefined;
+  if (preset && !gameplay) return store.read(legacyCoverKey(manifest.gameId, manifest.versionId));
   const proof = proofSchema.safeParse(candidate.verification).data;
   if (!proof || proof.manifestSha256 !== candidate.manifest_sha256 || proof.bundleSha256 !== manifest.entry.sha256 ||
       proof.gameplaySha256 !== gameplay?.sha256 || proof.endingMode !== gameplay?.spec.ending.mode) return null;
@@ -61,7 +61,7 @@ export async function readPublicationScreenshot(
     if (error instanceof z.ZodError || (error instanceof Error && error.message === "Stage result gameplay digest does not match.")) return null;
     throw error;
   }
-  const bytes = await store.read(customScreenshotKey(candidate.attempt_id, proof.screenshotSha256));
+  const bytes = await store.read(versionScreenshotKey(candidate.attempt_id, proof.screenshotSha256));
   return bytes && digest(bytes) === proof.screenshotSha256 ? bytes : null;
 }
 
@@ -80,15 +80,11 @@ export async function resolvePublication(pool: Pool, requestId: string, decision
     }
     if (decision === "approved") {
       const values = publicationMetadata.parse(request.metadata_snapshot);
-      const metadata = {
-        ...values,
-        ...(values.coverAssetId ? { coverUrl: `/api/games/${game.id}/cover/${request.version_id}` } : {}),
-      };
       await tx.query(`
         update games set visibility='published', current_published_version_id=$2,
           published_metadata=$3, published_at=case when visibility = 'published' then published_at else now() end
         where id=$1
-      `, [game.id, request.version_id, metadata]);
+      `, [game.id, request.version_id, values]);
     }
     await tx.query("update publication_requests set status=$2, review_reason=$3, reviewed_at=now() where id=$1", [requestId, decision, reason]);
   });

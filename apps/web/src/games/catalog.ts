@@ -13,9 +13,6 @@ const metadataSchema = z.object({
   description: z.string().catch(""),
   instructions: z.string().catch(""),
   allowRemix: z.boolean().catch(false),
-  coverUrl: z.string().refine((value) =>
-    /^https?:\/\//i.test(value) || /^\/(?![/\\])/.test(value),
-  ).optional().catch(undefined),
 });
 const selection = {
   id: games.id,

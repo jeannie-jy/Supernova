@@ -3,16 +3,13 @@ import type { CatalogGame } from "./catalog";
 import { setGameLike } from "./like-action";
 import { setGameFavorite } from "./favorite-action";
 import styles from "./catalog.module.css";
+import { VersionCover } from "../ui/version-cover";
 
-const placeholderCovers = ["orbit", "reef", "dune", "moss"];
 const publishedDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeZone: "UTC" });
 
 export function GameCover({ game, eager = false }: { game: CatalogGame; eager?: boolean }) {
-  const fallback = placeholderCovers[(game.id.codePointAt(0) ?? 0) % placeholderCovers.length];
-  return (
-    <img className={styles.cover} src={game.coverUrl ?? `/design/${fallback}.webp`}
-      alt="" loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" />
-  );
+  const src = game.currentVersion ? `/api/games/${game.id}/cover/${game.currentVersion}` : undefined;
+  return <VersionCover className={styles.cover} src={src} eager={eager} />;
 }
 
 export function FavoriteControl({ game, returnTo, signedIn, compact = false }: {

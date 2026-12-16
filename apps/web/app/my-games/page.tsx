@@ -84,8 +84,9 @@ export default async function MyGamesPage({ searchParams }: {
             {group.length === 0 ? <p>暂无作品。</p> : (
               <ul className={styles.list}>{group.map((work) => (
                 <li className={styles.project} data-selected={selected?.id === work.id || undefined} key={work.id}>
-                  <VersionCover className={styles.projectCover} src={work.coverUrl ?? (work.latestVersion
-                    ? `/api/games/${work.id}/versions/${work.latestVersion}/cover` : undefined)} />
+                  <VersionCover className={styles.projectCover} src={work.visibility === "published" && work.currentVersion
+                    ? `/api/games/${work.id}/cover/${work.currentVersion}`
+                    : work.latestVersion ? `/api/games/${work.id}/versions/${work.latestVersion}/cover` : undefined} />
                   <div className={styles.projectBody}>
                     <div className={styles.projectHeading}>
                       <Link aria-current={selected?.id === work.id ? "true" : undefined}

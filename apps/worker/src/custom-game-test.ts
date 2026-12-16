@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { versionScreenshotKey } from "@supernova/shared";
 import type OpenAI from "openai";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -23,7 +24,6 @@ const verification = z.object({
   }).optional(),
 });
 const screenshotDigest = z.string().regex(/^[a-f0-9]{64}$/);
-export const customScreenshotKey = (attemptId: string, digest: string) => `private/custom-screenshot/${attemptId}/${digest}.png`;
 export const savedCustomVerification = z.object({
   result: verification.optional(),
   feedback: z.string().max(400).optional(),
@@ -85,7 +85,7 @@ export function customGameTestStage(pool: Pool, store: ObjectStore, client: Open
         throw new Error("Custom game verification screenshot invalid.");
       }
       screenshotSha256 = createHash("sha256").update(bytes).digest("hex");
-      await store.putIfAbsent(customScreenshotKey(attemptId, screenshotSha256), bytes, "image/png");
+      await store.putIfAbsent(versionScreenshotKey(attemptId, screenshotSha256), bytes, "image/png");
     }
     const failedRule = spec.plan.acceptance.find(({ ruleId }) => ruleId === result.ruleId);
     const observation = result.observation;

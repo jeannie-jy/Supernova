@@ -10,7 +10,7 @@ const runtime = "http://127.0.0.1:18041";
 const digest = (body) => createHash("sha256").update(body).digest("hex");
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
-const { bundle, assets = [], checks, endingMode = "finite", snake } = JSON.parse(Buffer.concat(chunks).toString());
+const { bundle, assets = [], checks, endingMode = "finite", snake, cover, protocolVersion } = JSON.parse(Buffer.concat(chunks).toString());
 const specification = checks === undefined ? undefined : customGameChecks.parse(checks);
 const entry = Buffer.from(bundle, "base64");
 const resources = assets.map(({ id, bytes, mediaType }) => ({
@@ -19,7 +19,7 @@ const resources = assets.map(({ id, bytes, mediaType }) => ({
 const frameHtml = await readFile("/runtime/runner.html", "utf8");
 const runner = await readFile("/runtime/runner.js", "utf8");
 const start = {
-  type: "start", protocolVersion: 2, parentOrigin: host, nonce: "checker",
+  type: "start", protocolVersion: cover ? protocolVersion : 2, parentOrigin: host, nonce: "checker",
   entry: runtime + "/game.mjs", sha256: digest(entry),
   assets: resources.map(({ id, body }) => ({
     id, url: runtime + "/asset/" + encodeURIComponent(id), required: true,
@@ -141,8 +141,13 @@ try {
       await frame.locator("body").evaluate((body) => { body.tabIndex = 0; body.focus(); });
       await page.keyboard.press(browserKey, { delay });
     };
-    if (snake) await startFresh();
+    if (snake || cover) await startFresh();
     let screenshot = snake ? await verifySnake({ page, frame, state, press, capture, startFresh, snake }) : undefined;
+    if (cover) {
+      await game.locator("canvas").first().waitFor({ timeout: 4000 });
+      await frame.locator("body").evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      screenshot = await game.screenshot({ timeout: 2000, type: "png" });
+    }
     if (specification) {
       if (snake && !useVirtualTime) await page.clock.resume();
       for (const testCase of specification.cases) {

@@ -2,10 +2,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyCoverKey, versionScreenshotKey } from "@supernova/shared";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { buildGeneratedGame, packVerifiedCustomGame } from "./game-build.js";
-import { customScreenshotKey, savedCustomVerification } from "./custom-game-test.js";
+import { savedCustomVerification } from "./custom-game-test.js";
 import { recordGenerationEvent } from "./generation-events.js";
 import { withTransaction } from "./generation-lease.js";
 import type { WorkflowStage } from "./generation-workflow.js";
@@ -41,9 +42,12 @@ export function finalizeGameStage(pool: Pool, store: ObjectStore): WorkflowStage
       if ((custom || gameplay) && !screenshotSha256) throw new Error("Game verification screenshot is required.");
       const { manifest, manifestHash, manifestObjectKey } = await uploadVersion(directory, store, candidate.gameId);
       if (screenshotSha256) {
-        const bytes = await store.read(customScreenshotKey(attemptId, screenshotSha256));
+        const bytes = await store.read(versionScreenshotKey(attemptId, screenshotSha256));
         if (!bytes || createHash("sha256").update(bytes).digest("hex") !== screenshotSha256) {
           throw new Error("Game verification screenshot digest does not match.");
+        }
+        if (!custom && !gameplay) {
+          await store.putIfAbsent(legacyCoverKey(manifest.gameId, manifest.versionId), bytes, "image/png");
         }
       }
       signal?.throwIfAborted();
