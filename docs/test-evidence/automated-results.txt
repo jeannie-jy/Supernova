@@ -1,0 +1,17 @@
+Supernova automated verification
+2026-12-16 Asia/Shanghai
+Git revision: 06ecc8a
+
+pnpm build
+Exit code 0. 4 workspace projects built (shared, game-runtime, worker, web).
+
+pnpm test
+Test Files  5 passed (5)
+     Tests  25 passed (25)
+  Duration  4.11s
+
+pnpm test:e2e (SUPERNOVA_BROWSER_CHANNEL=msedge)
+Running 9 tests using 3 workers
+9 passed (26.6s)
+
+Playwright exercised desktop and mobile discovery navigation, preset collection and platform game mechanics, custom modules with registered assets, restart, missing assets, and protocol and message-origin validation.

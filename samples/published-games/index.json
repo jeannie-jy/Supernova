@@ -1,0 +1,116 @@
+[
+  {
+    "id": "1ceacb0c-e758-4ae7-a970-0e89295cb7ba",
+    "metadata": {
+      "title": "苔光守夜",
+      "allowRemix": true,
+      "description": "在夜间苔藓森林的六个固定塔位建造萤火塔和霜露塔，拦截沿道路前进的雾灵，守住地图右侧的灯塔。",
+      "coverAssetId": null,
+      "instructions": "Click · 备战或战斗中点击空塔位，打开该塔位的建造选项；点击萤火塔或霜露塔按钮确认建造。\r\nHover · 将鼠标悬停在已建塔上，查看该塔的射程。\r\nEnter · 备战时开始下一波；战斗中或胜负后无效。\r\nClick · 点击「开始下一波」，效果与 Enter 相同。\r\nKeyR · 在备战、战斗、获胜或失败状态立即重新开始。\r\nClick · 点击「重新开始」，效果与 R 相同。"
+    },
+    "publishedAt": "2026-12-16T02:08:58.428Z",
+    "author": "111",
+    "versionId": "7bcb560e-e8c3-4eb2-99d5-6f2537e449c4",
+    "versionNo": 1,
+    "attemptId": "7bcb560e-e8c3-4eb2-99d5-6f2537e449c4",
+    "manifestSha256": "727b6b427c1af3cb28299dadfef500de1d44f201e8d3de66ce7f1b3198d10a4e",
+    "verification": {
+      "ruleIds": [
+        "route",
+        "build",
+        "wave-start",
+        "target-and-hit",
+        "firefly-tower",
+        "frost-tower",
+        "leak",
+        "wave-settlement",
+        "battle-readout",
+        "lighthouse-fate"
+      ],
+      "revision": 1,
+      "endingMode": "finite",
+      "bundleSha256": "83aa4cd9f233347d01c252c44a475f5078de0f7ebd10cae240bcbc9c536ab6f3",
+      "gameplaySha256": "2aa055b041e8255c937aa36444f56b40a52a0f6d4f5df7d12f68e4384e72da23",
+      "manifestSha256": "727b6b427c1af3cb28299dadfef500de1d44f201e8d3de66ce7f1b3198d10a4e",
+      "screenshotSha256": "3c4d8d479550a05d20b969aa3037475d6ed3609b304a5505bd2f1915ab59156f"
+    },
+    "hasCover": true
+  },
+  {
+    "id": "52184184-0c37-438e-8c0b-8437f338f77b",
+    "metadata": {
+      "tags": [
+        "平台跳跃"
+      ],
+      "title": "霜松冰窟：星核出口",
+      "coverUrl": "/api/games/52184184-0c37-438e-8c0b-8437f338f77b/cover/d434d756-8617-47dc-88c8-51dd23947077",
+      "allowRemix": true,
+      "description": "一款单人桌面 2D 像素横版游戏。越过冰窟中的两处缺口，击败终点前的守卫，拾取星核并穿过解锁后的出口。",
+      "coverAssetId": "pixel-landscape",
+      "instructions": "方向键移动，空格跳跃，J 攻击，R 重开。击败守卫后拾取星核并抵达终点。"
+    },
+    "publishedAt": "2026-12-15T13:18:20.216Z",
+    "author": "Analysis acceptance",
+    "versionId": "d434d756-8617-47dc-88c8-51dd23947077",
+    "versionNo": 1,
+    "attemptId": "d434d756-8617-47dc-88c8-51dd23947077",
+    "manifestSha256": "29f8cfccbebb2756c8ec9e5522be43ae2a6f63d61a4fe154938f621b6a7e895d",
+    "verification": {
+      "ruleIds": [
+        "horizontal-movement",
+        "jump-two-gaps",
+        "camera-follow",
+        "guardian-core",
+        "exit-ending"
+      ],
+      "revision": 0,
+      "endingMode": "finite",
+      "bundleSha256": "783018cf4e3aa90870b9be4f2f458a8b703e43660d3e6e421064310d78a07b02",
+      "gameplaySha256": "0011cc929cca2508e32524489776a233368640ecbf9e1e9918a7a3712e24e885",
+      "manifestSha256": "29f8cfccbebb2756c8ec9e5522be43ae2a6f63d61a4fe154938f621b6a7e895d",
+      "screenshotSha256": "9016f2c3974724585a4d892942a7f1a6d504d561411a1ee98fdccdb8c829ff81"
+    },
+    "hasCover": true
+  },
+  {
+    "id": "c8a4311f-4912-4b12-95a4-1a8262d5cad4",
+    "metadata": {
+      "tags": [
+        "自定义玩法"
+      ],
+      "title": "荧光温室",
+      "coverUrl": "/api/games/c8a4311f-4912-4b12-95a4-1a8262d5cad4/cover/7e738dac-b414-41c7-ac18-5fa4fa9e769a",
+      "allowRemix": true,
+      "description": "在像素温室里操控一条不断前进的荧光蛇。每吃一颗果实就增长一格并获得 1 分；没有通关分数，只有撞墙或撞身才会结束本局。",
+      "coverAssetId": "greenhouse",
+      "instructions": "Enter · 仅在「等待开始」时开始游戏；经过完整的 230 毫秒后执行第一步。\r\nArrowLeft · 进行中请求向左；仅当本步尚未接受转向且向左与当前行进方向垂直时生效。\r\nArrowRight · 进行中请求向右；仅当本步尚未接受转向且向右与当前行进方向垂直时生效。\r\nArrowUp · 进行中请求向上；仅当本步尚未接受转向且向上与当前行进方向垂直时生效。\r\nArrowDown · 进行中请求向下；仅当本步尚未接受转向且向下与当前行进方向垂直时生效。\r\nSpace · 在「进行中」与「暂停」之间切换；恢复后等待完整的 230 毫秒再走下一步。\r\nKeyR · 任意状态下立即恢复开局并回到「等待开始」。"
+    },
+    "publishedAt": "2026-12-15T14:25:40.043Z",
+    "author": "Analysis acceptance",
+    "versionId": "7e738dac-b414-41c7-ac18-5fa4fa9e769a",
+    "versionNo": 1,
+    "attemptId": "7e738dac-b414-41c7-ac18-5fa4fa9e769a",
+    "manifestSha256": "ace5925e80954d6bfb20572cda6cc88b663c40462e4e34f606a2a2cd827912c2",
+    "verification": {
+      "ruleIds": [
+        "turn-buffer",
+        "collision-order",
+        "board-expansion",
+        "pause-resume",
+        "reset",
+        "endless-score",
+        "grid-step",
+        "body-growth",
+        "fruit-respawn",
+        "collision-only"
+      ],
+      "revision": 0,
+      "endingMode": "endless",
+      "bundleSha256": "2fc0c609b44ac9ba84e26b90d7ea3a4ca1a29954bb9cfd5e169840201824a8a7",
+      "gameplaySha256": "4ba7582fc613fbc545c352f4b8cb32200117acc7c4fdd4891bf2f87d8c15d797",
+      "manifestSha256": "ace5925e80954d6bfb20572cda6cc88b663c40462e4e34f606a2a2cd827912c2",
+      "screenshotSha256": "2a675199d61c61ee930f6c096c99e45ddfd364810275d5cb51db942c863ab861"
+    },
+    "hasCover": true
+  }
+]

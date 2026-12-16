@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "gameId": "52184184-0c37-438e-8c0b-8437f338f77b",
+  "versionId": "d434d756-8617-47dc-88c8-51dd23947077",
+  "runtime": {
+    "id": "phaser",
+    "protocolVersion": 1
+  },
+  "entry": {
+    "path": "bundle/index.mjs",
+    "mediaType": "text/javascript",
+    "bytes": 1225381,
+    "sha256": "783018cf4e3aa90870b9be4f2f458a8b703e43660d3e6e421064310d78a07b02"
+  },
+  "assets": [
+    {
+      "id": "pixel-landscape",
+      "path": "assets/pixel-landscape.png",
+      "mediaType": "image/png",
+      "bytes": 1584352,
+      "sha256": "151342a451ba08acbe06b57249da1ae1121139cd6e31d0a0df80e65dc5e50170",
+      "required": true
+    }
+  ]
+}

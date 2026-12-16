@@ -1,0 +1,12 @@
+ seq |       stage       |   kind    
+-----+-------------------+-----------
+   2 | review_input      | completed
+   4 | understand_assets | completed
+   6 | plan_game         | completed
+   8 | generate_game     | completed
+  10 | generate_images   | completed
+  12 | build_game        | completed
+  14 | test_game         | completed
+  16 | register_version  | completed
+(8 rows)
+

@@ -6,6 +6,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "register:version": "node dist/register-version.js",
+    "seed:published-games": "node dist/seed-published-games.js",
     "backfill:covers": "node dist/backfill-covers.js",
     "measure:cost": "node scripts/measure-generation-cost.mjs"
   },

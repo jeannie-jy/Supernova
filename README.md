@@ -142,6 +142,18 @@ Read-Host "输入新管理员密码" -MaskInput |
 
 ## 开发与排查
 
+### 初始化三款公开样例
+
+完成数据库迁移并创建 `S3_BUCKET` 对应的私有桶后，在仓库根目录执行以下命令。导入使用镜像内的公开版本快照，可在模型服务未配置的环境执行。
+
+```sh
+docker compose run --rm --no-deps worker node apps/worker/dist/seed-published-games.js
+```
+
+命令导入《荧光温室》《霜松冰窟：星核出口》《苔光守夜》的公开版本。样例保留作品和版本 ID、公开资料、manifest、bundle、关联素材与封面。导入会核对本地文件和对象存储的摘要，校验成功后登记版本。重复导入可验证和补齐样例对象，同时保留实例中已有的发布状态。遇到同 ID 的非样例作品时会报冲突。 [样例索引](./samples/published-games/index.json)
+
+### 构建与测试
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm build

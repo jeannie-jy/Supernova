@@ -1,0 +1,48 @@
+{
+  "sample": "荧光温室",
+  "gameId": "c8a4311f-4912-4b12-95a4-1a8262d5cad4",
+  "versionId": "7e738dac-b414-41c7-ac18-5fa4fa9e769a",
+  "anonymousPrivatePreviewStatus": 404,
+  "initialLoad": {
+    "requests": [
+      {
+        "method": "GET",
+        "origin": "http://127.0.0.1:9000",
+        "path": "/supernova-games/games/c8a4311f-4912-4b12-95a4-1a8262d5cad4/versions/7e738dac-b414-41c7-ac18-5fa4fa9e769a/manifest.json",
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "origin": "http://127.0.0.1:9000",
+        "path": "/supernova-games/games/c8a4311f-4912-4b12-95a4-1a8262d5cad4/versions/7e738dac-b414-41c7-ac18-5fa4fa9e769a/assets/greenhouse.png",
+        "status": 200
+      }
+    ],
+    "blockedBundle": "/supernova-games/games/c8a4311f-4912-4b12-95a4-1a8262d5cad4/versions/7e738dac-b414-41c7-ac18-5fa4fa9e769a/bundle/index.mjs",
+    "failure": "net::ERR_FAILED",
+    "retryButtonVisible": true
+  },
+  "afterRetry": {
+    "canvasVisible": true,
+    "requests": [
+      {
+        "method": "GET",
+        "origin": "http://127.0.0.1:9000",
+        "path": "/supernova-games/games/c8a4311f-4912-4b12-95a4-1a8262d5cad4/versions/7e738dac-b414-41c7-ac18-5fa4fa9e769a/manifest.json",
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "origin": "http://127.0.0.1:9000",
+        "path": "/supernova-games/games/c8a4311f-4912-4b12-95a4-1a8262d5cad4/versions/7e738dac-b414-41c7-ac18-5fa4fa9e769a/assets/greenhouse.png",
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "origin": "http://127.0.0.1:9000",
+        "path": "/supernova-games/games/c8a4311f-4912-4b12-95a4-1a8262d5cad4/versions/7e738dac-b414-41c7-ac18-5fa4fa9e769a/bundle/index.mjs",
+        "status": 200
+      }
+    ]
+  }
+}

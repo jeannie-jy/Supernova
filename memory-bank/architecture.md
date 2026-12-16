@@ -354,6 +354,8 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 ## Bento Web 界面 · 共享基础与发现
 
+- 已发布的《荧光温室》《霜松冰窟：星核出口》《苔光守夜》可从仓库样例初始化。导入命令沿用版本上传与读回校验，事务登记公开元信息和版本指针，用仅供样例的作者与任务行满足数据库关联。已在新 PostgreSQL 和 MinIO 实例验证重复导入、首页展示和三款游戏的公开 Play。[样例索引](../samples/published-games/index.json) · [导入入口](../apps/worker/src/seed-published-games.ts)
+
 - 发现页将搜索栏与游戏列表放在独立的布局行。列表区域隐藏滚动条，支持滚轮、触摸和键盘滚动。视口较矮时恢复整页滚动，搜索栏在目录内吸顶。[发现页](../apps/web/app/page.tsx) · [目录样式](../apps/web/src/games/catalog.module.css)
 
 - Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)
