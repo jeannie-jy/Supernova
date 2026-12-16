@@ -137,7 +137,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 ## 第 21 步作品搜索
 
-- 目录在 PostgreSQL 中执行参数化的子串搜索和标签精确匹配。标签选项只提取当前公开作品的字符串标签。首页与详情共用 URL 参数解析和链接生成。[目录查询](../apps/web/src/games/catalog.ts) · [首页](../apps/web/app/page.tsx)
+- 目录在 PostgreSQL 中对标题、作者和简介执行参数化的子串搜索。首页与详情共用搜索和分页的 URL 参数解析及链接生成。[目录查询](../apps/web/src/games/catalog.ts) · [首页](../apps/web/app/page.tsx)
 
 ## 第 22 步作品点赞
 
@@ -254,7 +254,7 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - 管理员密码用配置的 Argon2id 哈希验证。会话令牌仅在 `/admin` 路径使用，数据库保留摘要、八小时有效期和撤销时间。数据库限制全站每分钟最多十次密码校验。[管理员会话](../apps/web/src/auth/admin-session.ts) · [迁移](../apps/web/drizzle/0018_admin-sessions.sql)
 ## 第 48 步举报受理
 
-- Play 表单绑定页面所见版本，提交时核对公开指针。事务按提交者串行校验限额，按提交者、版本和原因去重。[举报服务](../apps/web/src/games/reports.ts) · [迁移](../apps/web/drizzle/0019_game-reports.sql)
+- 作品详情和 Play 共用举报表单，并绑定页面所见版本。提交时核对公开指针。事务按提交者串行校验限额，按提交者、版本和原因去重。访客在两个入口共用同一站内标识。[举报表单](../apps/web/src/games/game-report.tsx) · [举报服务](../apps/web/src/games/reports.ts)
 
 ## 第 49 步治理处置
 
@@ -354,7 +354,9 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 ## Bento Web 界面 · 共享基础与发现
 
-- Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面、标签及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索、筛选和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)
+- 发现页将搜索栏与游戏列表放在独立的布局行。列表区域隐藏滚动条，支持滚轮、触摸和键盘滚动。视口较矮时恢复整页滚动，搜索栏在目录内吸顶。[发现页](../apps/web/app/page.tsx) · [目录样式](../apps/web/src/games/catalog.module.css)
+
+- Web 应用使用统一主题变量和响应式导航。发现、公共详情与收藏共用作品封面及互动控件。目录首屏按发布时间布置 Bento 网格，并沿用 URL 搜索和分页。缺少作品封面时显示本地像素风封面示意。[主题](../apps/web/app/globals.css) · [导航](../apps/web/src/ui/site-header.tsx) · [作品卡片](../apps/web/src/games/catalog-card.tsx)
 
 ## Bento Web 界面 · 账号
 
@@ -419,3 +421,22 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 - 第 74 步在账号锁内限制每小时和在途的草稿分析，在 Worker 内限制调用数和执行时间。账本事件通过分析或尝试关联任务，成本查询按阶段、路线、价格版本及币种汇总。分析成功提交后以同一记录关联任务。
 - 第 75 步联调补充分析阶段检查点。重试复用已通过的输入审核和结构化素材摘要。无尽蛇验收在隔离浏览器中固定果实相关随机序列，用受限的有目标寻路来操作角色，继续按画面观测判断游戏规则。
 - Compose 中预设横版和四模态无尽版本均通过审核与发布。访客可重试失败的资源加载并从 MinIO 获得同一版本的三类资源。原输入重试保留冻结规格及审核并使用独立尝试。公开作品可派生带原作署名的 Create 草稿。
+
+## 草稿内容审核
+
+- 人工审核条目记录自动审核涉及的创意文字或附件。旧记录可以查阅原文和附件，历史触发原因缺失时在界面标明。供应商错误继续沿用分析任务重试。
+- 审核详情的附件由管理员会话授权，只读取待审草稿中关联的就绪附件，并校验对象大小和摘要。通过审核时恢复原分析任务，拒绝时将审核说明传给该草稿的创作者。
+
+## 创作进度面板
+
+- 创作页的进度面板显示内容审核、读取附件、规则提取及规格确认。分析接口根据执行标识、审核时间和素材理解检查点返回当前阶段。创作者确认生成后，同一面板显示生成任务的阶段、日志及结果。
+- 「确认玩法规格」通过创作页内的模态弹窗处理。问题和可选答案来自共享玩法规格，旧规格仍可自由回复。关闭弹窗会保留当前回答。提交后将回答并入创意，连同原附件重新审核与分析。规格就绪时，弹窗提供更新摘要、完整规格及确认生成入口。[玩法确认弹窗](../apps/web/app/create/gameplay-confirmation.tsx) · [玩法规格](../packages/shared/src/gameplay-spec.ts)
+
+## 自定义玩法试玩与返修
+
+- 自定义玩法在策划阶段根据确认规格生成并持久化浏览器用例。代码 Agent 与试玩执行器读取相同的用例，候选返修沿用原断言。策划只向测试 Agent 提供规则、输入、初始状态和结束条件。旧任务可以从已有检查点恢复。[用例策划](../apps/worker/src/custom-game-check-planning.ts)
+- 已确认的有终点玩法独立策划通关和失败场景。失败用例要求判负后重开并观察初始状态。其余规则分批生成，各批校验通过后合并为一份验收用例。[用例策划](../apps/worker/src/custom-game-check-planning.ts)
+- 自定义任务的尝试总时限为 12 分钟，代码生成请求最多 3 分钟。任务投递或恢复继续使用同一次尝试的总时限。[任务消费者](../apps/worker/src/generation-consumer.ts) · [代码生成](../apps/worker/src/custom-game-generation.ts)
+
+- 测试 Agent 对用例逐步校验，收到具体错误后可以修订一次。仍无有效用例时记录 `invalid_test_cases`，用户可以沿用原输入重试。浏览器观测到断言失败时，代码返修反馈包含规则、步骤、预期和实际结果。隔离服务异常沿用后台任务恢复。[测试节点](../apps/worker/src/custom-game-test.ts)
+- 通用试玩支持游戏区域内的精确名称按钮和画布相对坐标，使用 Playwright 鼠标输入。等待步骤推进隔离浏览器内的时钟，并执行其间的计时器和动画帧。每步最多推进 60 秒，整套最多推进 300 秒。试玩进程受 90 秒真实时限约束。[用例契约](../packages/shared/src/custom-game-checks.ts) · [浏览器执行器](../infra/game-check/custom-browser.mjs)

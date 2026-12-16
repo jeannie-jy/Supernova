@@ -9,7 +9,7 @@
 | 前端与 API | Next.js App Router、React、TypeScript、Tailwind CSS、Zod | Home、详情、Play、Create、我的作品和治理后台集中在一个 Web 应用。用 Route Handlers 处理 OAuth、任务与上传签名等接口。Zod 校验 API、Agent 输出和产物协议。 |
 | 用户与会话 | PostgreSQL 会话、Argon2id、Google 采用 openid-client、GitHub 采用 Arctic | 现成协议库负责授权交换和校验，站内服务负责显式账号绑定与冲突处理。`/admin` 使用独立密码校验和管理员会话。 |
 | 事务邮件 | Nodemailer 与 SMTP，本地使用 Mailpit | 统一发送邮箱验证与密码重置邮件。本地可在 Mailpit 中复验链接，试用环境配置实际事务 SMTP 服务。 |
-| 业务数据 | PostgreSQL、Drizzle ORM 和 SQL 迁移 | 作品、版本、生成尝试、审核、用量与互动数据同库。用事务和唯一约束处理并发绑定、重复提交、游玩去重和版本切换。首版通过 `ILIKE`、`pg_trgm` 和标签索引支持搜索筛选。 |
+| 业务数据 | PostgreSQL、Drizzle ORM 和 SQL 迁移 | 作品、版本、生成尝试、审核、用量与互动数据同库。用事务和唯一约束处理并发绑定、重复提交、游玩去重和版本切换。目录通过 `ILIKE` 支持关键词搜索。 |
 | 异步执行 | 独立 Node.js Worker、pg-boss | 用 PostgreSQL 排队，支持限并发、到期回收和延迟重试。HTTP 提交返回任务 ID，Create 以短轮询增量读取已持久化的进度和日志。 |
 | Agent 编排 | LangGraph.js `StateGraph`、PostgreSQL checkpointer | 用显式节点和条件边组织多个 Agent，支持从任务尝试的检查点恢复，并保留有限次测试修复循环。 |
 | 模型与审核 | Responses API、阿里云百炼 DashScope、阿里云内容安全 | GPT-6.2 Sol 处理素材、策划和规则。百炼万相生成角色、道具和背景，千问 ASR 转写视频音轨。阿里云内容安全检查文本、图片和视频抽帧。 |
