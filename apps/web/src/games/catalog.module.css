@@ -1,3 +1,28 @@
+.discovery {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+.discovery .discoveryMain {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-bottom: 0;
+}
+.catalog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+}
+.results {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  padding-bottom: 24px;
+}
+.results::-webkit-scrollbar { display: none; }
+.results:focus-visible { outline-offset: -3px; }
+.results > .pagination:not(:first-child) { margin-top: 16px; }
+
 .toolbar, .filters, .facts, .cardFooter, .pagination {
   display: flex;
   align-items: center;
@@ -65,4 +90,17 @@
   .toolbar { align-items: stretch; gap: 12px; }
   .filters { flex-basis: 100%; }
   .toolbar > :last-child { margin-inline-start: 0; }
+}
+
+@media (max-height: 450px) {
+  .discovery { display: block; height: auto; }
+  .discovery .discoveryMain, .catalog { display: block; }
+  .catalog > .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--canvas);
+    padding-block: 8px 16px;
+  }
+  .results { overflow: visible; }
 }
