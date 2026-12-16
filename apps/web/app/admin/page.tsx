@@ -119,7 +119,7 @@ export default async function AdminPage({ searchParams }: {
     })),
     failures: failures.map((item) => ({
       id: item.taskId, label: `任务 ${item.taskId} · ${item.failure ?? "失败"}`,
-      actions: ["temporarily_unavailable", "internal_error"].includes(item.failure ?? "") ? controls([["retry_task", item.taskId, "重试任务"]]) : null,
+      actions: ["temporarily_unavailable", "internal_error", "invalid_test_cases"].includes(item.failure ?? "") ? controls([["retry_task", item.taskId, "重试任务"]]) : null,
     })),
     restricted: restricted.map((item) => ({
       id: item.id, label: `作品 ${item.id}`, actions: controls([["restore", item.id, "解除限制"]]),

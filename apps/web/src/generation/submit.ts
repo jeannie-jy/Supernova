@@ -41,7 +41,7 @@ export async function retryGeneration(userId: string, taskId: string, audit?: { 
     const [latest] = await tx.select().from(generationAttempts).where(eq(generationAttempts.taskId, taskId))
       .orderBy(desc(generationAttempts.attemptNo)).limit(1).for("update");
     if (latest?.status === "pending" || latest?.status === "running") return { attemptId: latest.id };
-    if (latest?.status !== "failed" || !["temporarily_unavailable", "internal_error"].includes(latest.failureCode ?? "")) {
+    if (latest?.status !== "failed" || !["temporarily_unavailable", "internal_error", "invalid_test_cases"].includes(latest.failureCode ?? "")) {
       return { error: "not_retryable" } as const;
     }
     const [active] = await tx.select({ total: count(), custom: count(sql`case when ${isCustom} then 1 end`) }).from(generationTasks).where(and(

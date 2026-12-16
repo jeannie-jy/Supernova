@@ -1,22 +1,21 @@
 import type OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import type { Pool } from "pg";
-import { z } from "zod";
 import { customGamePlanSchema, customPlanFromGameplay, validateCustomGamePlan } from "@supernova/shared";
 import { assetContext } from "./asset-understanding.js";
 import { GenerationFailure } from "./generation-failure.js";
 import type { WorkflowStage } from "./generation-workflow.js";
 import { readStageResult, saveStageResult } from "./stage-results.js";
 import { frozenGameplay } from "./frozen-gameplay.js";
-
-const resultSchema = z.object({ plan: customGamePlanSchema });
+import { customPlanningResult, planCustomChecks } from "./custom-game-check-planning.js";
 
 export function customGamePlanningStage(pool: Pool, client: OpenAI): WorkflowStage {
   return async (stage, attemptId, signal, leaseGeneration) => {
     if (stage !== "plan_game") return;
-    const saved = await readStageResult(pool, attemptId, stage, resultSchema);
+    const saved = await readStageResult(pool, attemptId, stage, customPlanningResult);
     if (saved) {
       if (saved.plan.unsupportedReason) throw new GenerationFailure("unsupported_custom_game");
+      if (saved.casesError) throw new GenerationFailure("invalid_test_cases");
       return;
     }
     const context = await readStageResult(pool, attemptId, "understand_assets", assetContext);
@@ -24,8 +23,11 @@ export function customGamePlanningStage(pool: Pool, client: OpenAI): WorkflowSta
 
     const frozen = frozenGameplay.getStore();
     if (frozen) {
+      const plan = customPlanFromGameplay(frozen.spec);
+      const checks = await planCustomChecks(client, plan, frozen.spec, signal);
       signal?.throwIfAborted();
-      await saveStageResult(pool, attemptId, leaseGeneration, stage, { plan: customPlanFromGameplay(frozen.spec) });
+      await saveStageResult(pool, attemptId, leaseGeneration, stage, { plan, ...checks });
+      if (checks.casesError) throw new GenerationFailure("invalid_test_cases");
       return;
     }
 
@@ -45,7 +47,10 @@ export function customGamePlanningStage(pool: Pool, client: OpenAI): WorkflowSta
       throw new GenerationFailure("invalid_custom_plan");
     }
     signal?.throwIfAborted();
-    await saveStageResult(pool, attemptId, leaseGeneration, stage, { plan });
+    const checks = plan.unsupportedReason ? {} : await planCustomChecks(client, plan, undefined, signal);
+    signal?.throwIfAborted();
+    await saveStageResult(pool, attemptId, leaseGeneration, stage, { plan, ...checks });
     if (plan.unsupportedReason) throw new GenerationFailure("unsupported_custom_game");
+    if ("casesError" in checks && checks.casesError) throw new GenerationFailure("invalid_test_cases");
   };
 }

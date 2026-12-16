@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { packGame } from "/workspace/packages/game-runtime/scripts/pack-game.mjs";
 
 const maxBodyBytes = 40 * 1024 * 1024;
-const customBrowserTimeoutMs = 30_000;
+const customBrowserTimeoutMs = 90_000;
 const origin = "http://game-check.invalid";
 const html = '<!doctype html><meta charset="utf-8"><style>html,body,#game{width:100%;height:100%;margin:0}#game{display:flow-root}canvas{display:block}</style><div id="game"></div>';
 let busy = false;

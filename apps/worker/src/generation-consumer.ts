@@ -14,6 +14,7 @@ import { frozenGameplay, verifiedGameplay } from "./frozen-gameplay.js";
 const jobData = z.object({ attemptId: z.uuid() });
 const lock = "hashtextextended($1::text, 71241)";
 const maxAttemptMs = 8 * 60_000;
+const maxCustomAttemptMs = 12 * 60_000;
 
 export async function startGenerationConsumer(
   pool: Pool, boss: PgBoss, execute: WorkflowStage, options: { requireVersion?: boolean } = {},
@@ -49,11 +50,12 @@ export async function startGenerationConsumer(
         `select a.started_at, t.input_snapshot from generation_attempts a
           join generation_tasks t on t.id = a.task_id where a.id = $1`, [attemptId],
       );
-      const remaining = maxAttemptMs - (Date.now() - attempt.started_at.getTime());
+      const input = generationSnapshotSchema.safeParse(attempt.input_snapshot);
+      const attemptBudget = input.success && input.data.protocolVersion === 2 ? maxCustomAttemptMs : maxAttemptMs;
+      const remaining = attemptBudget - (Date.now() - attempt.started_at.getTime());
       const deadline = AbortSignal.timeout(Math.max(1, remaining));
       try {
         if (remaining <= 0) throw new GenerationFailure("quota_exceeded");
-        const input = generationSnapshotSchema.safeParse(attempt.input_snapshot);
         if (!input.success || (input.data.gameplay && !verifiedGameplay(input.data.gameplay))) throw new GenerationFailure("invalid_input");
         const graph = generationWorkflow(checkpointer, async (stage, id, signal, context) => {
           const started = await withTransaction(pool, (tx) => recordGenerationEvent(

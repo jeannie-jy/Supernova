@@ -23,6 +23,7 @@ export const generationErrors = {
   quota_exceeded: "任务达到资源上限，请缩小创作范围。",
   temporarily_unavailable: "生成服务暂时不可用，请稍后重试。",
   invalid_artifact: "游戏未通过试玩验证。",
+  invalid_test_cases: "试玩用例未通过校验，可重试生成任务。",
   invalid_game_rules: "生成结果未通过规则校验，请调整创意后重新生成。",
   invalid_generated_image: "图片生成结果无法使用，请重试生成。",
   image_review_failed: "生成的图片未通过自动审核，请修改图片描述。",

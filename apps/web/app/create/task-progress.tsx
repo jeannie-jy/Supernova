@@ -99,7 +99,7 @@ export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () =>
           </div>}
           {attempt.status === "failed" && <p className="notice notice-error">{generationErrors[attempt.failureCode ?? "internal_error"]}</p>}
           <div className="actions">
-          {attempt.status === "failed" && (attempt.failureCode === "temporarily_unavailable" || attempt.failureCode === "internal_error") && (
+          {attempt.status === "failed" && ["temporarily_unavailable", "internal_error", "invalid_test_cases"].includes(attempt.failureCode ?? "") && (
             <button className="btn-primary" type="button" disabled={retrying === attempt.id} onClick={retry}>{retrying === attempt.id ? "已申请重试…" : "重试生成"}</button>
           )}
           {attempt.status === "failed" && <button type="button" onClick={onEdit}>编辑创意</button>}
