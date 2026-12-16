@@ -5,7 +5,7 @@ import type { PgBoss } from "pg-boss";
 import { z } from "zod";
 import {
   gameplayAnalysisQueue, gameplayInputSchema, gameplaySpecSchema, positiveLimit, presetCapabilityVersion, validateGameplaySources,
-  type GameplayAttachment,
+  type GameplayAttachment, type draftReviewEvidence,
 } from "@supernova/shared";
 import { assetContext, interpretAssets, understandDraft } from "./asset-understanding.js";
 import { GenerationFailure } from "./generation-failure.js";
@@ -60,12 +60,15 @@ export async function startGameplayAnalysisConsumer(
     const deadline = AbortSignal.timeout(Math.min(280_000, positiveLimit(process.env.GAMEPLAY_ANALYSIS_TIMEOUT_MS, 240_000)));
     const signal = AbortSignal.any([job.signal, deadline]);
     const context = { analysisId, runId };
-    const finish = async (status: string, spec?: ReturnType<typeof gameplaySpecSchema.parse>) => {
+    const finish = async (status: string, spec?: ReturnType<typeof gameplaySpecSchema.parse>,
+      evidence?: z.infer<typeof draftReviewEvidence>) => {
       const json = spec && JSON.stringify(spec);
       await pool.query(`
-        update gameplay_analyses set status = $3, spec = $4, spec_digest = $5, run_id = null
+        update gameplay_analyses set status = $3, spec = $4, spec_digest = $5, run_id = null,
+          review_evidence = coalesce($6::jsonb, review_evidence)
         where id = $1 and run_id = $2 and status = 'pending'
-      `, [analysisId, runId, status, json, json && createHash("sha256").update(json).digest("hex")]);
+      `, [analysisId, runId, status, json, json && createHash("sha256").update(json).digest("hex"),
+        evidence && JSON.stringify(evidence)]);
     };
     try {
       if (analysis.capability_version !== presetCapabilityVersion) {
@@ -84,10 +87,12 @@ export async function startGameplayAnalysisConsumer(
         return loaded;
       };
       if (!analysis.reviewed_at) {
+        const evidence: z.infer<typeof draftReviewEvidence> = [];
         const decision = await modelContext.run({ ...context, stage: "review_input" },
-          () => reviewDraft(input, analysis.user_id, moderate, loadOnce, signal));
+          () => reviewDraft(input, analysis.user_id, moderate, loadOnce, signal, evidence));
+        signal.throwIfAborted();
         if (decision !== "allowed") {
-          await finish(decision);
+          await finish(decision, undefined, evidence);
           return;
         }
         await pool.query("update gameplay_analyses set reviewed_at=now() where id=$1 and run_id=$2 and status='pending'", [analysisId, runId]);

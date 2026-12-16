@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { draftReviewEvidence, gameplayInputSchema } from "@supernova/shared";
 import { fromDrizzle } from "pg-boss";
 import { z } from "zod";
 import { db } from "../db";
-import { gameReports, gameplayAnalyses, games, generationAttempts, generationTasks, inputReviews, moderationActions, publicationRequests } from "../db/schema";
+import { gameReports, gameplayAnalyses, games, generationAttempts, generationTasks, inputReviews, moderationActions, publicationRequests, uploads } from "../db/schema";
 import { generationQueue, publicationQueue } from "../generation/queue";
 import { getBoss, retryGeneration } from "../generation/submit";
 import { enqueueAnalysis } from "../generation/gameplay-analysis";
@@ -36,9 +37,33 @@ export async function governanceQueues(closed: boolean) {
     db.select({ action: moderationActions.action, targetId: moderationActions.targetId,
       reason: moderationActions.reason, createdAt: moderationActions.createdAt,
     }).from(moderationActions).orderBy(desc(moderationActions.createdAt)).limit(30),
-    db.select({ id: gameplayAnalyses.id }).from(gameplayAnalyses).where(eq(gameplayAnalyses.status, "needs_review"))
+    db.select({
+      id: gameplayAnalyses.id, createdAt: gameplayAnalyses.createdAt,
+      summary: sql<string>`left(${gameplayAnalyses.input}->>'idea', 120)`,
+      attachmentCount: sql<number>`jsonb_array_length(${gameplayAnalyses.input}->'attachments')`,
+      evidence: gameplayAnalyses.reviewEvidence,
+    }).from(gameplayAnalyses).where(eq(gameplayAnalyses.status, "needs_review"))
       .orderBy(desc(gameplayAnalyses.createdAt)).limit(50),
   ]);
+}
+
+export async function draftReviewDetails(id: string) {
+  const [draft] = await db.select({
+    userId: gameplayAnalyses.userId, input: gameplayAnalyses.input, evidence: gameplayAnalyses.reviewEvidence,
+  }).from(gameplayAnalyses).where(and(eq(gameplayAnalyses.id, id), eq(gameplayAnalyses.status, "needs_review")));
+  const input = gameplayInputSchema.safeParse(draft?.input).data;
+  if (!draft || !input) return undefined;
+  const files = input.attachments.length ? await db.select({
+    id: uploads.id, filename: uploads.filename, mediaType: uploads.mediaType,
+    byteSize: uploads.byteSize, sha256: uploads.sha256, objectKey: uploads.objectKey,
+  }).from(uploads).where(and(eq(uploads.userId, draft.userId), eq(uploads.status, "ready"),
+    inArray(uploads.id, input.attachments.map(({ id }) => id)))) : [];
+  const byId = new Map(files.map((file) => [file.id, file]));
+  return {
+    idea: input.idea,
+    evidence: draftReviewEvidence.safeParse(draft.evidence).data ?? [],
+    attachments: input.attachments.map(({ id, purpose }) => ({ id, purpose, file: byId.get(id) })),
+  };
 }
 
 export async function moderate(adminId: string, { action, id, reason }: z.infer<typeof governanceInput>) {
@@ -67,6 +92,7 @@ export async function moderate(adminId: string, { action, id, reason }: z.infer<
       const decision = action === "approve_input" ? "allowed" : "rejected";
       const analyses = await tx.update(gameplayAnalyses).set({
         status: decision === "allowed" ? "pending" : "rejected", reviewedAt: new Date(),
+        rejectionReason: decision === "rejected" ? reason : null,
       }).where(and(eq(gameplayAnalyses.id, id), eq(gameplayAnalyses.status, "needs_review"))).returning({ id: gameplayAnalyses.id });
       if (analyses.length) {
         if (decision === "allowed") await enqueueAnalysis(boss!, tx, id);

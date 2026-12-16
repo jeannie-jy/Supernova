@@ -1,7 +1,8 @@
 import type OpenAI from "openai";
 import type { ModerationMultiModalInput } from "openai/resources/moderations";
 import type { Pool } from "pg";
-import { generationSnapshotSchema } from "@supernova/shared";
+import { generationSnapshotSchema, type draftReviewEvidence } from "@supernova/shared";
+import type { z } from "zod";
 import { withTransaction } from "./generation-lease.js";
 import type { ReviewDecision, WorkflowStage } from "./generation-workflow.js";
 
@@ -14,7 +15,7 @@ export async function moderateInput(
     model: process.env.OPENAI_MODERATION_MODEL || "omni-moderation-latest",
     input,
   }, { signal });
-  if (!response.results.length) return "needs_review";
+  if (!response.results.length) throw new Error("Input moderation returned no results.");
   if (response.results.some((result) => result.flagged)) return "rejected";
   const configured = Number(process.env.INPUT_REVIEW_SCORE_THRESHOLD);
   const threshold = configured > 0 && configured < 1 ? configured : 0.75;
@@ -30,34 +31,35 @@ export type AttachmentLoader = (userId: string, attachmentId: string, signal?: A
 export async function reviewDraft(
   input: Pick<ReturnType<typeof generationSnapshotSchema.parse>, "idea" | "attachments">,
   userId: string, moderate: InputModerator, load: AttachmentLoader, signal?: AbortSignal,
+  evidence?: z.infer<typeof draftReviewEvidence>,
 ) {
-    const { idea, attachments } = input;
-    let decision = await moderate([
-      { type: "text", text: [idea, ...attachments.map(({ purpose }) => purpose)].join("\n") },
-    ], signal);
-    for (const { id } of attachments) {
-      if (decision === "rejected") break;
-      signal?.throwIfAborted();
-      const { text, images, transcript } = await load(userId, id, signal);
-      const inputs: ModerationMultiModalInput[][] = [];
-      for (const content of [text, transcript]) {
-        for (const chunk of content?.match(/[\s\S]{1,6000}/gu) ?? []) {
-          inputs.push([{ type: "text", text: chunk }]);
+  let decision: ReviewDecision = "allowed";
+  async function check(payload: ModerationMultiModalInput[], source: z.infer<typeof draftReviewEvidence>[number]) {
+    signal?.throwIfAborted();
+    const result = await moderate(payload, signal);
+    if (result !== "allowed") {
+      decision = result;
+      if (evidence && evidence.length < 12) evidence.push(source);
+    }
+    return result === "rejected";
+  }
+
+  if (await check([{ type: "text", text: input.idea }], { source: "idea" })) return decision;
+  for (const { id, purpose } of input.attachments) {
+    if (purpose && await check([{ type: "text", text: purpose }], { source: "purpose", attachmentId: id })) return decision;
+    const { text, images, transcript } = await load(userId, id, signal);
+    for (const [source, content] of [["document", text], ["transcript", transcript]] as const) {
+      for (const chunk of content?.match(/[\s\S]{1,6000}/gu) ?? []) {
+        if (await check([{ type: "text", text: chunk }], { source, attachmentId: id, excerpt: chunk.slice(0, 360) })) {
+          return decision;
         }
-      }
-      if (images?.length) inputs.push(images.map((image) => ({
-        type: "image_url", image_url: { url: "data:image/png;base64," + image },
-      })));
-      for (const input of inputs) {
-        const result = await moderate(input, signal);
-        if (result === "rejected") {
-          decision = result;
-          break;
-        }
-        if (result === "needs_review") decision = result;
       }
     }
-    return decision;
+    if (images?.length && await check(images.map((image) => ({
+        type: "image_url", image_url: { url: "data:image/png;base64," + image },
+    })), { source: "image", attachmentId: id })) return decision;
+  }
+  return decision;
 }
 
 export function createInputReview(pool: Pool, moderate: InputModerator, load: AttachmentLoader): WorkflowStage {

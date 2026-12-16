@@ -1,24 +1,33 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
+import { draftReviewEvidence } from "@supernova/shared";
 import { currentAdmin, endAdminSession, requireAdmin, startAdminSession } from "../../src/auth/admin-session";
 import { generationCostTotals } from "../../src/generation/cost";
-import { governanceInput, governanceQueues, moderate } from "../../src/games/governance";
+import { draftReviewDetails, governanceInput, governanceQueues, moderate } from "../../src/games/governance";
 import { governanceMetrics, traceBusinessEvents } from "../../src/games/metrics";
 import { reportReasons } from "../../src/games/reports";
 import { SiteHeader } from "../../src/ui/site-header";
 import styles from "./admin.module.css";
 
 const sections = {
-  reports: "举报", inputs: "输入人工审核", packages: "发布审核与异常包", failures: "失败任务",
+  reports: "举报", inputs: "草稿内容审核", packages: "发布审核与异常包", failures: "失败任务",
   restricted: "受限作品", audit: "处置记录", cost: "生成成本",
 };
 const dateTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 const percentage = (part: number, total: number) => total ? (100 * part / total).toFixed(1) + "%" : "暂无数据";
 const seconds = (ms: number | null) => ms === null ? "暂无数据" : (ms / 1000).toFixed(1) + " 秒";
+const evidenceSource = {
+  idea: "创意原文", purpose: "附件用途", document: "文档文字", transcript: "视频转写", image: "图片或视频画面",
+};
+
+function reviewSources(evidence: unknown) {
+  const sources = draftReviewEvidence.safeParse(evidence).data?.map(({ source }) => evidenceSource[source]) ?? [];
+  return sources.length ? `自动审核建议人工核查 · ${[...new Set(sources)].join("、")}` : "未记录触发原因";
+}
 
 export default async function AdminPage({ searchParams }: {
-  searchParams: Promise<{ error?: string; reports?: string; report?: string; trace?: string; section?: string }>;
+  searchParams: Promise<{ error?: string; reports?: string; report?: string; trace?: string; section?: string; analysis?: string }>;
 }) {
   const [admin, params] = await Promise.all([currentAdmin(), searchParams]);
   if (!admin) {
@@ -58,6 +67,8 @@ export default async function AdminPage({ searchParams }: {
   ]);
   const [reports, inputs, publications, failures, restricted, audit, draftAnalyses] = queues;
   const report = reports.find(({ id }) => id === reportId) ?? reports[0];
+  const selectedAnalysis = section === "inputs" ? z.uuid().safeParse(params.analysis).data : undefined;
+  const draft = selectedAnalysis ? await draftReviewDetails(selectedAnalysis) : undefined;
 
   async function logout() {
     "use server";
@@ -96,9 +107,6 @@ export default async function AdminPage({ searchParams }: {
     inputs: [...inputs.map((item) => ({
       id: item.attemptId, label: `尝试 ${item.attemptId}`,
       actions: controls([["approve_input", item.attemptId, "批准生成输入"], ["reject_input", item.attemptId, "拒绝生成输入"]]),
-    })), ...draftAnalyses.map(({ id }) => ({
-      id, label: `玩法分析 ${id}`,
-      actions: controls([["approve_input", id, "继续玩法分析"], ["reject_input", id, "拒绝草稿输入"]]),
     }))],
     packages: publications.map((item) => ({
       id: item.id, label: `版本 ${item.versionId} · ${item.reviewReason ?? "等待审核"}`,
@@ -199,6 +207,62 @@ export default async function AdminPage({ searchParams }: {
             {audit.length ? <ul className={styles.data}>{audit.map((item, index) => (
               <li key={index}>{dateTime.format(item.createdAt)} · {item.action} · {item.targetId} · {item.reason}</li>
             ))}</ul> : <p className="meta">暂无处置记录。</p>}
+          </section>
+        ) : section === "inputs" ? (
+          <section className="panel stack">
+            <h2>草稿内容审核</h2>
+            {draftAnalyses.length ? <ul className={styles.data}>{draftAnalyses.map((item) => (
+              <li className="stack" key={item.id}>
+                <Link href={`/admin?section=inputs&analysis=${item.id}#draft-review`} aria-current={item.id === selectedAnalysis ? "true" : undefined}>
+                  {item.summary || "查看草稿"}
+                </Link>
+                <p className="meta">{dateTime.format(item.createdAt)} · {item.attachmentCount ?? 0} 个附件 · {reviewSources(item.evidence)}</p>
+              </li>
+            ))}</ul> : <p className="meta">暂无待审核草稿。</p>}
+            {selectedAnalysis && (draft ? <div id="draft-review" className="stack">
+              <h3>草稿审核详情</h3>
+              <p className="meta">分析记录 · {selectedAnalysis}</p>
+              <h4>创意原文</h4>
+              <p className={styles.reviewText}>{draft.idea}</p>
+              <h4>转人工原因</h4>
+              <p>{reviewSources(draft.evidence)}</p>
+              {draft.evidence.length > 0 && <ul className={styles.data}>{draft.evidence.map((item, index) => (
+                <li key={index}>
+                  {evidenceSource[item.source]}
+                  {item.attachmentId && <> · {draft.attachments.find(({ id }) => id === item.attachmentId)?.file?.filename ?? "附件暂不可用"}</>}
+                  {item.excerpt && <p className={styles.reviewText}>送审片段开头 · {item.excerpt}</p>}
+                </li>
+              ))}</ul>}
+              <h4>附件</h4>
+              {draft.attachments.length ? <ul className={styles.data}>{draft.attachments.map(({ id, purpose, file }) => {
+                const url = `/admin/draft-attachment?analysis=${selectedAnalysis}&attachment=${id}`;
+                return <li className="stack" key={id}>
+                  <strong>{file?.filename ?? "附件暂不可用"}</strong>
+                  {purpose && <p className={styles.reviewText}>{purpose}</p>}
+                  {file?.mediaType.startsWith("image/") && <img className={styles.reviewMedia} src={url} loading="lazy" alt={file.filename} />}
+                  {file?.mediaType.startsWith("video/") && <video className={styles.reviewMedia} src={url} controls preload="metadata" />}
+                  {file && <div className="actions">
+                    {file.mediaType.startsWith("text/") && <a href={url} target="_blank" rel="noopener noreferrer">查看文档原文</a>}
+                    <a href={url + "&download=1"}>下载附件</a>
+                  </div>}
+                </li>;
+              })}</ul> : <p className="meta">没有附件。</p>}
+              <form className="stack" action={decide}>
+                <label className="field">审核说明
+                  <textarea name="reason" rows={3} required maxLength={500} placeholder="拒绝时，创作者会看到这段说明" />
+                </label>
+                <div className="actions">
+                  <button className="btn-primary" name="decision" value={`approve_input:${selectedAnalysis}`}>通过审核</button>
+                  <button className="btn-danger" name="decision" value={`reject_input:${selectedAnalysis}`}>拒绝草稿</button>
+                </div>
+              </form>
+            </div> : <p className="notice">该草稿已处理或暂不可用。</p>)}
+            {queuesBySection.inputs.length > 0 && <>
+              <h3>生成任务输入审核</h3>
+              <ul className={styles.data}>{queuesBySection.inputs.map((item) => (
+                <li className="stack" key={item.id}><p>{item.label}</p>{item.actions}</li>
+              ))}</ul>
+            </>}
           </section>
         ) : (
           <section className="panel stack">

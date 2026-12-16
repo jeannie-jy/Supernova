@@ -183,6 +183,13 @@
       "when": 1797338100732,
       "tag": "0025_analysis-usage",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797349986728,
+      "tag": "0026_draft_review_details",
+      "breakpoints": true
     }
   ]
 }

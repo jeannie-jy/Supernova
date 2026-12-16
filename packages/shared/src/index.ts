@@ -28,6 +28,7 @@ export { gameplaySpecSchema, validateGameplaySources, type GameplaySpec, type Ga
 export { matchGameplayPreset, presetCapabilities, presetCapabilityVersion, type GameplayRoute, type PresetName } from "./preset-capabilities.js";
 export { snakeVerification } from "./snake-verification.js";
 export { positiveLimit } from "./positive-limit.js";
+export { draftReviewEvidence } from "./draft-review.js";
 export {
   generationDraftInputSchema, generationModeSchema, generationProtocolSchema, generationSnapshotSchema,
   frozenGameplaySchema, gameplayInputSchema, gameplayAnalysisQueue, gameplayAnalysisStatus,

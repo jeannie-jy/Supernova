@@ -28,6 +28,8 @@ export const gameplayAnalyses = pgTable("gameplay_analyses", {
   capabilityVersion: integer("capability_version").notNull(),
   status: text("status").notNull().default("pending"),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  reviewEvidence: jsonb("review_evidence"),
+  rejectionReason: text("rejection_reason"),
   runId: uuid("run_id"),
   modelCalls: integer("model_calls").notNull().default(0),
   spec: jsonb("spec"),

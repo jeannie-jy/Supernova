@@ -12,3 +12,5 @@
 .report[aria-current], .report:hover { background: var(--soft); }
 .data li { border-top: 1px solid var(--line); padding-block: 12px; }
 @media (max-width: 860px) { .reports { grid-template-columns: minmax(0, 1fr); } .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.reviewText { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reviewMedia { display: block; width: min(100%, 560px); max-height: 360px; object-fit: contain; object-position: left; }

@@ -28,13 +28,16 @@ export function greenModerator(pool: Pool, accessKeyId: string, accessKeySecret:
     });
     await record?.({ ok: body?.code === 200, requestId: body?.requestId, usage: body?.code === 200 ? { requests: 1 } : undefined });
     if (body?.code !== 200) throw new Error(`Alibaba Cloud moderation returned code ${body?.code ?? "unknown"}.`);
-    if (body.data?.riskLevel === "high") return "rejected";
-    return body.data?.riskLevel === "none" ? "allowed" : "needs_review";
+    const risk = body.data?.riskLevel;
+    if (risk === "high") return "rejected";
+    if (risk === "none") return "allowed";
+    if (risk === "low" || risk === "medium") return "needs_review";
+    throw new Error("Input moderation returned an unknown risk level.");
   }
 
   async function moderateImage(value: string, signal?: AbortSignal) {
     const image = imageData.exec(value);
-    if (!image) return "needs_review";
+    if (!image) throw new Error("Input moderation received an invalid image.");
 
     return recordModeration(imageService, async () => {
       const token = (await client.describeUploadToken()).body;

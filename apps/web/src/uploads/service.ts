@@ -32,6 +32,24 @@ function storage(publicAccess = false) {
   };
 }
 
+export async function readReviewUpload(file: {
+  filename: string; objectKey: string | null; mediaType: string; byteSize: number; sha256: string;
+}, signal: AbortSignal) {
+  const format = attachmentFormat(file.filename);
+  if (!file.objectKey || !format || file.mediaType !== format.mediaType ||
+      file.byteSize < 1 || file.byteSize > format.maxBytes) return undefined;
+  const { client, bucket } = storage();
+  const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: file.objectKey }), { abortSignal: signal });
+  if (!result.Body) return undefined;
+  if (result.ContentLength !== file.byteSize) {
+    if ("destroy" in result.Body) result.Body.destroy();
+    return undefined;
+  }
+  const bytes = await result.Body.transformToByteArray();
+  if (bytes.byteLength !== file.byteSize || createHash("sha256").update(bytes).digest("hex") !== file.sha256) return undefined;
+  return bytes;
+}
+
 function attachmentKey(userId: string, id: string) {
   return `private/uploads/${userId}/${id}`;
 }
