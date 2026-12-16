@@ -27,13 +27,12 @@ export default async function PublishPage({ params, searchParams }: {
   async function submit(_message: string, data: FormData) {
     "use server";
     const owner = await requireUser(destination);
-    const tags = String(data.get("tags") ?? "").split(/[,，]/).map((tag) => tag.trim()).filter(Boolean);
     const metadata = publicationMetadata.safeParse({
-      title: data.get("title"), description: data.get("description"), tags: [...new Set(tags)],
+      title: data.get("title"), description: data.get("description"),
       instructions: data.get("instructions"), coverAssetId: data.get("cover") || null,
       allowRemix: data.get("allowRemix") === "on",
     });
-    if (!metadata.success) return "请检查必填字段和标签长度。";
+    if (!metadata.success) return "请检查必填字段和文字长度。";
     if (!await submitPublication(owner.id, gameId, versionId, metadata.data, editing)) notFound();
     redirect(destination);
   }

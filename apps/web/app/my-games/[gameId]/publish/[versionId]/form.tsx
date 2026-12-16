@@ -6,7 +6,6 @@ import styles from "../../../library.module.css";
 type Values = {
   title: string;
   description: string;
-  tags: string[];
   instructions: string;
   coverAssetId: string | null;
   allowRemix: boolean;
@@ -21,8 +20,8 @@ export function PublishForm({ action, values, coverIds, covers, initialError, ch
   checking: boolean;
   updatesPublished: boolean;
 }) {
-  const [error, submit, pending] = useActionState(action, initialError ? "请检查必填字段和标签长度。" : "");
-  const [draft, setDraft] = useState({ ...values, tags: values.tags.join("，"), coverAssetId: values.coverAssetId ?? "" });
+  const [error, submit, pending] = useActionState(action, initialError ? "请检查必填字段和文字长度。" : "");
+  const [draft, setDraft] = useState({ ...values, coverAssetId: values.coverAssetId ?? "" });
   const preview = draft.coverAssetId ? covers.find(({ id }) => id === draft.coverAssetId)?.url : undefined;
 
   return (
@@ -33,8 +32,6 @@ export function PublishForm({ action, values, coverIds, covers, initialError, ch
           onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
         <label className="field">简介<textarea name="description" value={draft.description} required maxLength={800} rows={3}
           onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
-        <label className="field">标签（逗号分隔）<input name="tags" value={draft.tags}
-          onChange={(event) => setDraft({ ...draft, tags: event.target.value })} /></label>
         <label className="field">玩法说明<textarea name="instructions" value={draft.instructions} required maxLength={500} rows={3}
           onChange={(event) => setDraft({ ...draft, instructions: event.target.value })} /></label>
         <div className="notice">

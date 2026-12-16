@@ -32,7 +32,6 @@ export async function publicationForm(userId: string, gameId: string, versionId:
   const values = publicationMetadata.safeParse(saved?.metadataSnapshot).data ?? {
     title: customPlan?.title ?? plan?.title ?? "未命名作品",
     description: customPlan?.premise ?? plan?.premise ?? "",
-    tags: customPlan ? ["自定义玩法"] : plan ? [plan.mode === "platformer" ? "平台跳跃" : "休闲"] : [],
     instructions: customPlan
       ? customPlan.controls.map(({ key, action }) => `${key} · ${action}`).join("\n").slice(0, 500)
       : plan?.pixelLevel?.guardianHealth ? "方向键移动，空格跳跃，J 攻击，R 重开。击败守卫后拾取星核并抵达终点。"

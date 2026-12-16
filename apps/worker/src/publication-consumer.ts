@@ -132,9 +132,9 @@ export async function startPublicationConsumer(pool: Pool, boss: PgBoss, store: 
         await resolvePublication(pool, requestId, "rejected", "封面素材不可用。");
         return;
       }
-      const { title, description, instructions, tags } = metadata.data;
+      const { title, description, instructions } = metadata.data;
       let review = decision === "approved" ? "allowed" :
-        await moderate([{ type: "text", text: [title, description, instructions, ...tags].join("\n") }], job.signal);
+        await moderate([{ type: "text", text: [title, description, instructions].join("\n") }], job.signal);
       for (const resource of [manifest.entry, ...manifest.assets]) {
         if (review === "rejected") break;
         job.signal.throwIfAborted();

@@ -4,7 +4,8 @@ import { currentUser, requireUser } from "../../../src/auth/session";
 import { createRemix, remixAttribution } from "../../../src/games/remix";
 import { catalogFilters, catalogUrl, findPublishedGame, type CatalogSearchParams } from "../../../src/games/catalog";
 import { SiteHeader } from "../../../src/ui/site-header";
-import { GameCover, GameFacts, GameSocial, GameTags } from "../../../src/games/catalog-card";
+import { GameCover, GameFacts, GameSocial } from "../../../src/games/catalog-card";
+import { GameReport } from "../../../src/games/game-report";
 import styles from "../../../src/games/catalog.module.css";
 
 export default async function GameDetails({ params, searchParams }: {
@@ -35,7 +36,6 @@ export default async function GameDetails({ params, searchParams }: {
           <GameCover game={game} eager />
           <section className="panel stack">
             <div className="badges">
-              <GameTags tags={game.tags} />
               {game.allowRemix && <span className="badge badge-peach">允许 Remix</span>}
             </div>
             <h1>{game.title}</h1>
@@ -47,6 +47,8 @@ export default async function GameDetails({ params, searchParams }: {
                 <GameSocial game={game} returnTo={catalogUrl(filters, `/games/${gameId}`)} signedIn={Boolean(user)} />
                 {game.allowRemix && <form action={remix}><button className="btn-soft" type="submit">Remix</button></form>}
               </div>
+              {versionId && <GameReport gameId={gameId} versionId={versionId} title={game.title}
+                returnTo={catalogUrl(filters, `/games/${gameId}`)} status={typeof query.report === "string" ? query.report : undefined} />}
             </div>
           </section>
         </div>

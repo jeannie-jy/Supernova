@@ -11,7 +11,7 @@ export function ReportDialog({ title, children }: { title: string; children: Rea
       <button type="button" onClick={() => dialog.current?.showModal()}>举报游戏</button>
       <dialog className={`panel ${styles.dialog}`} ref={dialog} aria-labelledby="report-title">
         <h2 id="report-title">举报《{title}》</h2>
-        <p className={`meta ${styles.reportDescription}`}>举报将关联当前游玩的公开版本。</p>
+        <p className={`meta ${styles.reportDescription}`}>举报将关联当前公开版本。</p>
         {children}
         <div className={`actions ${styles.reportActions}`}>
           <button type="button" onClick={() => dialog.current?.close()}>取消</button>

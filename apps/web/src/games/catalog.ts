@@ -8,12 +8,10 @@ export const publishedGameCondition = and(
   eq(games.visibility, "published"),
   sql`${games.currentPublishedVersionId} is not null`,
 );
-const publishedTags = sql`${games.publishedMetadata} -> 'tags'`;
 const metadataSchema = z.object({
   title: z.string().trim().min(1).catch("未命名作品"),
   description: z.string().catch(""),
   instructions: z.string().catch(""),
-  tags: z.array(z.string()).catch([]),
   allowRemix: z.boolean().catch(false),
   coverUrl: z.string().refine((value) =>
     /^https?:\/\//i.test(value) || /^\/(?![/\\])/.test(value),
@@ -65,46 +63,30 @@ export type CatalogSearchParams = Record<string, string | string[] | undefined>;
 export function catalogFilters(params: CatalogSearchParams) {
   return {
     query: typeof params.q === "string" ? params.q.trim().slice(0, 120) : "",
-    tag: typeof params.tag === "string" ? params.tag : "",
     page: catalogPageNumber(params.page),
   };
 }
 
 type CatalogFilters = ReturnType<typeof catalogFilters>;
 
-export function catalogUrl({ query, tag, page }: CatalogFilters, pathname = "/") {
+export function catalogUrl({ query, page }: CatalogFilters, pathname = "/") {
   const params = new URLSearchParams();
   if (query) params.set("q", query);
-  if (tag) params.set("tag", tag);
   if (page > 1) params.set("page", String(page));
   return params.size ? pathname + "?" + params.toString() : pathname;
 }
 
-export async function listPublishedTags() {
-  const result = await db.execute<{ tag: string }>(sql`
-    select distinct item.value #>> '{}' as tag
-    from ${games}
-    cross join lateral jsonb_array_elements(
-      case when jsonb_typeof(${publishedTags}) = 'array' then ${publishedTags} else '[]'::jsonb end
-    ) as item(value)
-    where ${publishedGameCondition} and jsonb_typeof(item.value) = 'string' and item.value #>> '{}' <> ''
-    order by tag
-  `);
-  return result.rows.map(({ tag }) => tag);
-}
-
-export async function listPublishedGames({ page, query, tag }: CatalogFilters, userId?: string) {
+export async function listPublishedGames({ page, query }: CatalogFilters, userId?: string) {
   const pattern = "%" + query.replace(/[\\%_]/g, "\\$&") + "%";
   const matchesQuery = query ? or(
     sql`${games.publishedMetadata} ->> 'title' ilike ${pattern}`,
     sql`${users.displayName} ilike ${pattern}`,
     sql`${games.publishedMetadata} ->> 'description' ilike ${pattern}`,
   ) : undefined;
-  const matchesTag = tag ? sql`${publishedTags} @> jsonb_build_array(${tag}::text)` : undefined;
 
   const rows = await db.select(selectionFor(userId)).from(games)
     .innerJoin(users, eq(games.ownerId, users.id))
-    .where(and(publishedGameCondition, matchesQuery, matchesTag))
+    .where(and(publishedGameCondition, matchesQuery))
     .orderBy(sql`${games.publishedAt} desc nulls last`, desc(games.id))
     .limit(catalogPageSize + 1)
     .offset((page - 1) * catalogPageSize);

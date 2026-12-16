@@ -21,11 +21,12 @@ export async function reportGame(gameId: string, versionId: string, input: unkno
   if (!report.success) return "invalid";
   const user = await currentUser();
   const store = await cookies();
-  const cookie = "supernova_reporter";
+  const cookie = "supernova_reporter_site";
   const visitor = z.uuid().safeParse(store.get(cookie)?.value).data;
-  const reporter = user ? "user:" + user.id : "visitor:" + (visitor ?? randomUUID());
+  const previousVisitor = z.uuid().safeParse(store.get("supernova_reporter")?.value).data;
+  const reporter = user ? "user:" + user.id : "visitor:" + (visitor ?? previousVisitor ?? randomUUID());
   if (!user && !visitor) store.set(cookie, reporter.slice(8), {
-    httpOnly: true, sameSite: "lax", path: "/play", maxAge: 30 * 86400,
+    httpOnly: true, sameSite: "lax", path: "/", maxAge: 30 * 86400,
     secure: process.env.NODE_ENV === "production" && process.env.SESSION_COOKIE_SECURE !== "false",
   });
   const key = createHash("sha256").update(reporter).digest("hex");

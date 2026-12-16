@@ -66,14 +66,6 @@ export function GameFacts({ game }: { game: CatalogGame }) {
   );
 }
 
-export function GameTags({ tags }: { tags: string[] }) {
-  return tags.length > 0 && (
-    <ul className="badges" aria-label="标签">
-      {tags.map((tag) => <li className="badge" key={tag}>{tag}</li>)}
-    </ul>
-  );
-}
-
 export function GameSocial({ game, returnTo, signedIn, compact }: {
   game: CatalogGame;
   returnTo: string;
@@ -98,13 +90,11 @@ export function CatalogCard({ game, detailsUrl, returnTo, signedIn }: {
     <article className={styles.card}>
       <div className={styles.cardMedia}>
         <Link href={detailsUrl} aria-label={`查看 ${game.title}`}><GameCover game={game} /></Link>
-        {game.tags[0] && <span className={`badge ${styles.coverTag}`}>{game.tags[0]}</span>}
         <div className={styles.cardSocial}><GameSocial game={game} returnTo={returnTo} signedIn={signedIn} compact /></div>
       </div>
       <div className={styles.cardContent}>
         <h3><Link href={detailsUrl}>{game.title}</Link></h3>
         {game.description && <p className={styles.summary}>{game.description}</p>}
-        {game.tags.length > 1 && <GameTags tags={game.tags.slice(1)} />}
         <footer className={styles.cardFooter}>
           <GameFacts game={game} />
           <Link className={`btn ${styles.playLink}`} href={`/play/${game.id}`}><span aria-hidden="true">▶</span>直接游玩</Link>

@@ -1,11 +1,11 @@
-.toolbar, .filters, .filterTags, .facts, .cardFooter, .pagination {
+.toolbar, .filters, .facts, .cardFooter, .pagination {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 .toolbar { gap: 16px; }
-.toolbar > :last-child:not(nav) { margin-inline-start: auto; }
+.toolbar > :last-child { margin-inline-start: auto; }
 .filters { flex: 1 1 360px; max-width: 520px; flex-wrap: nowrap; }
 .search { min-width: 0; flex: 1; }
 .search input { width: 100%; }
@@ -24,8 +24,6 @@
 .cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--soft); }
 .cardMedia { position: relative; }
 .cardMedia a:focus-visible { display: block; outline-offset: -4px; }
-.bento > .card:first-child .coverTag { background: var(--primary); }
-.coverTag { position: absolute; inset: 12px auto auto 12px; max-width: calc(100% - 116px); pointer-events: none; }
 .cardSocial { position: absolute; inset: 8px 8px auto auto; display: flex; gap: 4px; }
 .iconButton { width: 44px; height: 44px; padding: 0; font-size: 23px; }
 .iconButton[aria-pressed="true"] { background: var(--primary); }
@@ -66,5 +64,5 @@
   .grid, .detailGrid { grid-template-columns: minmax(0, 1fr); }
   .toolbar { align-items: stretch; gap: 12px; }
   .filters { flex-basis: 100%; }
-  .toolbar > :last-child:not(nav) { margin-inline-start: 0; }
+  .toolbar > :last-child { margin-inline-start: 0; }
 }
