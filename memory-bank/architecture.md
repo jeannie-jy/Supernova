@@ -440,3 +440,12 @@ Worker 以 PostgreSQL 查询结果决定健康状态，应用依赖通过 Compos
 
 - 测试 Agent 对用例逐步校验，收到具体错误后可以修订一次。仍无有效用例时记录 `invalid_test_cases`，用户可以沿用原输入重试。浏览器观测到断言失败时，代码返修反馈包含规则、步骤、预期和实际结果。隔离服务异常沿用后台任务恢复。[测试节点](../apps/worker/src/custom-game-test.ts)
 - 通用试玩支持游戏区域内的精确名称按钮和画布相对坐标，使用 Playwright 鼠标输入。等待步骤推进隔离浏览器内的时钟，并执行其间的计时器和动画帧。每步最多推进 60 秒，整套最多推进 300 秒。试玩进程受 90 秒真实时限约束。[用例契约](../packages/shared/src/custom-game-checks.ts) · [浏览器执行器](../infra/game-check/custom-browser.mjs)
+
+- 测试规划请求优先使用从共享用例契约导出的严格 JSON Schema。供应商明确拒绝该格式时，改用携带同一份 schema 的 JSON 对象请求。两种响应均通过本地 Zod 和场景语义校验。通关批次最后一步同时验证赛果和可见胜利文字。[用例策划](../apps/worker/src/custom-game-check-planning.ts)
+- 测试规划指明等待、点击和观察对虚拟时钟的影响。依赖时间推进的机制在触发操作后安排有限等待，并在等待步骤检查可见状态。规划同时要求各批次对同一 HUD 值使用一致的精确文案。[用例策划](../apps/worker/src/custom-game-check-planning.ts)
+- 《晶核守卫》从 Create 的原始塔防创意生成。任务 `b08d53fd-6382-49e5-b5ea-23f1246dfcf2` 的晶核扣血用例在开波后等待 4500 毫秒。隔离浏览器验收通过并登记自定义版本 `d761ce6a-025e-4689-b81d-8816a419bab9`，随后通过发布检查。匿名访客从 Home 搜索进入 Play，完成三波并观察到胜利。浏览器从 MinIO 获取该版本的 manifest 与 bundle。候选通过代码绘制游戏画面，版本资源索引登记了一个 bundle。
+
+## 游戏截图封面
+
+- 发现、作品详情、收藏和 Play 使用当前公开版本的游戏截图。生成结果、草稿和发布预览读取对应私有版本的截图。Web 在读取对象前检查版本归属或公开状态，对已登记的验收截图校验摘要，并返回 PNG。[封面读取](../apps/web/src/games/artifact-access.ts)
+- 预设和自定义玩法复用隔离浏览器保存的验收画面。旧版本可以运行 `docker compose exec -T worker pnpm --filter @supernova/worker backfill:covers`。命令核对已登记清单及其资源的摘要，在隔离运行器中启动游戏并保存可重跑的版本截图。[旧版本补拍](../apps/worker/src/backfill-covers.ts)
