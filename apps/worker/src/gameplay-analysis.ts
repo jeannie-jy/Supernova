@@ -29,6 +29,7 @@ export async function inferGameplaySpec(client: OpenAI, content: unknown, attach
       "The guardian-core mechanic combines melee hits, defeating a guardian, dropping one core, automatic contact pickup and unlocking the exit. Put those exact behaviors together in one guardian-core rule, including its acceptance. Use custom rules for additional behaviors the mechanic does not cover.",
       "For a cell-based snake, capture the original board dimensions and initial head and fruit coordinates in grid-step.board using one-based coordinates. If unspecified, choose a playable layout and state it in initialState.",
       "For ambiguous or contradictory requirements affecting core mechanics, record concrete questions with their conflicting sources. Use idea sources for creator text and exact supplied UUID and kind for attachments.",
+      "Only include question options when there are clear, distinct candidate answers. Omit options for open-ended questions. Treat creator clarifications appended to the idea as explicit rule decisions, with the latest answer taking precedence for the same rule. Ask again only when a core ambiguity remains.",
       "Use the creator's language for readable fields. Defaults can fill missing configuration, and must preserve stated behavior. For keyboard inputs use KeyboardEvent.code, for example ArrowLeft, Space, KeyJ, and KeyR. Use the host restart input where the creator does not specify a key.",
     ].join("\n"),
     input: JSON.stringify({ content, jsonSchema: JSON.parse(schema) }),

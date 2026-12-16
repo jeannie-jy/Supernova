@@ -81,8 +81,7 @@ export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () =>
     }
   }
   return (
-    <section aria-labelledby="progress-heading" className="panel stack">
-      <h2 id="progress-heading">生成进度</h2>
+    <div className="stack">
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {!attempt && !error && <p role="status">正在读取任务…</p>}
       {attempt && (
@@ -131,6 +130,6 @@ export function TaskProgress({ taskId, onEdit }: { taskId: string; onEdit: () =>
           <Link className="meta" href={`/my-games?task=${taskId}`}>查看任务详情 →</Link>
         </>
       )}
-    </section>
+    </div>
   );
 }

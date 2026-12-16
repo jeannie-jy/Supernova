@@ -44,7 +44,7 @@ export function SiteHeader({ active, signedIn = false, mode = "site", actions }:
             <div className="site-actions">
               {signedIn ? (
                 <>
-                  <Link href="/create" className="btn btn-primary">＋ 新建游戏</Link>
+                  <a href="/create/new" className="btn btn-primary">＋ 新建游戏</a>
                   <details className="menu">
                     <summary className="btn">账号</summary>
                     <div className="menu-panel"><AccountLinks /></div>

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { attachmentFormat, attachmentFormats, type GameplayRoute, type GameplaySpec, type GenerationMode } from "@supernova/shared";
+import { attachmentFormat, attachmentFormats, type GameplaySpec, type GenerationMode } from "@supernova/shared";
 import styles from "./composer.module.css";
 import { TaskProgress } from "./task-progress";
+import { AnalysisProgress, type AnalysisStage, type AnalysisStatus } from "./analysis-progress";
+import { GameplayConfirmation } from "./gameplay-confirmation";
 
 const maxAttachments = 5;
+const ideaLimit = 4000;
 const errors: Record<string, string> = {
   file_too_large: "文件超过大小上限。",
   unsupported_format: "不支持该文件格式。",
@@ -39,9 +42,10 @@ function fileIdentity(file: File) {
 
 type Draft = { idea: string; mode?: GenerationMode; attachments: { id: string; name?: string; purpose: string }[] };
 type Analysis = {
-  id: string; status: "pending" | "needs_review" | "rejected" | "ready" | "failed";
+  id: string; status: AnalysisStatus; stage?: AnalysisStage | null; reviewPassed?: boolean;
   input: Draft; targetGameId: string | null; taskId: string | null;
-  route?: GameplayRoute; spec?: GameplaySpec; blocked?: string;
+  spec?: GameplaySpec; blocked?: string;
+  rejectionReason?: string | null;
 };
 
 function draftAttachments(draft?: Draft): Attachment[] {
@@ -51,9 +55,10 @@ function draftAttachments(draft?: Draft): Attachment[] {
   })) ?? [];
 }
 
-export function CreateComposer({ limits, initialTaskId, editing, storageScope }: {
+export function CreateComposer({ limits, initialTaskId, editing, storageScope, draftId }: {
   limits: { daily: number; concurrent: number }; initialTaskId?: string;
   storageScope: string;
+  draftId?: string;
   editing?: { game: string; version?: string; draft: Draft; originalDraft?: Draft };
 }) {
   const [idea, setIdea] = useState(editing?.draft.idea ?? "");
@@ -69,7 +74,11 @@ export function CreateComposer({ limits, initialTaskId, editing, storageScope }:
   const [analysisId, setAnalysisId] = useState<string>();
   const [analysis, setAnalysis] = useState<Analysis>();
   const [restoring, setRestoring] = useState(true);
-  const storageKey = ["create-analysis", storageScope, editing?.game, editing?.version, editing ? initialTaskId : undefined].join(":");
+  const [previousSpec, setPreviousSpec] = useState<GameplaySpec>();
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const progressHeading = useRef<HTMLHeadingElement>(null);
+  const storageKey = ["create-analysis", storageScope, editing?.game, editing?.version, editing ? initialTaskId : undefined,
+    ...(draftId ? [draftId] : [])].join(":");
 
   const input = { idea: idea.trim(), attachments: attachments.map((item) => ({
     id: item.attachmentId ?? item.registration?.id, purpose: item.purpose.trim(),
@@ -82,7 +91,18 @@ export function CreateComposer({ limits, initialTaskId, editing, storageScope }:
       idea: analysis.input.idea, attachments: analysis.input.attachments.map(({ id, purpose }) => ({ id, purpose })),
       targetGameId: analysis.targetGameId,
     }) === inputKey ? analysis : undefined;
-  const canSubmit = activeAnalysis?.status === "ready" && !activeAnalysis.blocked && !activeAnalysis.taskId;
+  const canSubmit = activeAnalysis?.status === "ready" && Boolean(activeAnalysis.spec) &&
+    !activeAnalysis.spec?.questions.length && !activeAnalysis.blocked && !activeAnalysis.taskId;
+  const confirmed = Boolean(taskId && (analysis?.taskId === taskId || lastSubmitted === inputKey));
+  const checkingAnalysis = Boolean(analysisId && !activeAnalysis && !confirmed);
+  const analyzing = checkingAnalysis || activeAnalysis?.status === "pending";
+  const visibleTaskId = !analysisId || confirmed ? taskId : undefined;
+  const progressLabel = confirmed ? "已提交" :
+    activeAnalysis?.status === "needs_review" ? "待人工审核" :
+    activeAnalysis?.status === "rejected" ? "审核未通过" :
+    activeAnalysis?.status === "failed" ? "分析失败" :
+    activeAnalysis?.status === "ready" ? activeAnalysis.blocked ? "需要处理" : "待确认" :
+    analyzing ? "分析中" : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -137,24 +157,31 @@ export function CreateComposer({ limits, initialTaskId, editing, storageScope }:
   }, [analysisId, restoring]);
 
   function invalidateAnalysis() {
+    setPreviousSpec(undefined);
     setAnalysisId(undefined);
     setAnalysis(undefined);
     setLastSubmitted(undefined);
     sessionStorage.removeItem(storageKey);
   }
 
-  async function analyze() {
+  async function analyze(updatedIdea?: string) {
     if (submitting || !hasInput) return;
     setSubmitting(true);
     setSubmissionMessage("");
     try {
       const response = await fetch("/api/gameplay-analyses", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: inputKey,
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: updatedIdea === undefined ? inputKey :
+          JSON.stringify({ ...input, idea: updatedIdea, targetGameId: currentGame ?? null }),
       });
       const result = await response.json();
       if (!response.ok) {
         setSubmissionMessage(errors[result.error] ?? "暂时无法分析玩法，请重试。");
         return;
+      }
+      if (updatedIdea !== undefined) {
+        setPreviousSpec(activeAnalysis?.spec);
+        setIdea(updatedIdea);
       }
       setAnalysisId(result.id);
       sessionStorage.setItem(storageKey, result.id);
@@ -201,6 +228,8 @@ export function CreateComposer({ limits, initialTaskId, editing, storageScope }:
       setLastSubmitted(JSON.stringify({ ...input, targetGameId: result.gameId }));
       setTaskId(result.taskId);
       setSubmissionMessage("任务已加入生成队列。");
+      confirmation.current?.close();
+      progressHeading.current?.focus({ preventScroll: true });
     } catch {
       setSubmissionMessage("提交失败，请重试。");
     } finally {
@@ -297,23 +326,25 @@ export function CreateComposer({ limits, initialTaskId, editing, storageScope }:
   }
 
   return (
-    <div className="split">
+    <div className={`split ${styles.composerLayout}`}>
     <section aria-labelledby="create-composer-title" className="panel stack">
       <h2 id="create-composer-title">游戏创意</h2>
       <label className="field"><span className="sr-only">游戏创意</span>
-        <textarea id="game-idea" aria-describedby="game-idea-hint" value={idea} maxLength={4000} disabled={submitting || restoring}
+        <textarea id="game-idea" aria-describedby="game-idea-hint" value={idea} maxLength={ideaLimit} disabled={submitting || restoring}
           onChange={(event) => { invalidateAnalysis(); setIdea(event.target.value); }}
           rows={5} placeholder="例如：在冰洞里跳过两个缺口，击败守卫，拾取星核并抵达出口。" />
       </label>
-      <p id="game-idea-hint" className="meta">默认使用像素风。描述横版跳跃的场景、缺口和守卫，平台会安排跟随镜头和角色动作。</p>
-      <p className="meta">{idea.length} / 4000 字</p>
+      <p id="game-idea-hint" className="meta">默认使用像素风。</p>
+      <p className="meta">{idea.length} / {ideaLimit} 字</p>
       <h3>附件</h3>
       {selectionError && <p className="notice notice-error" role="alert">{selectionError}</p>}
       {attachments.length > 0 && (
         <ul className={styles.attachments} aria-label="当前消息的附件">
           {attachments.map((item) => (
             <li key={item.key}>
-              <div className={styles.attachmentHeading}><strong>{item.name}</strong>
+              <div className={styles.attachmentHeading}>
+              <span className={styles.fileFormat} aria-hidden="true">{item.name.split(".").at(-1)?.toUpperCase().slice(0, 4) || "文件"}</span>
+              <strong>{item.name}</strong>
               <p className={`badge ${item.status === "ready" ? "badge-success" : item.status === "error" ? "badge-danger" : ""}`} role="status">{item.status === "ready" ? "已上传" : item.status === "uploading" ? "上传中…" : item.error}</p></div>
               <label className="field">附件用途
                 <input value={item.purpose} maxLength={250} disabled={submitting || restoring}
@@ -330,32 +361,12 @@ export function CreateComposer({ limits, initialTaskId, editing, storageScope }:
       </label>
       <p className="meta" id="attachment-limits">最多 {maxAttachments} 个附件。TXT、MD、PDF、PNG、JPEG、WebP 最大 10 MiB，MP4 最大 30 MiB。</p>
       <p className="meta">每日最多提交 {limits.daily} 次，可同时排队或执行 {limits.concurrent} 项。</p>
-      {analysisId && !analysis && <p role="status">正在分析玩法…</p>}
-      {activeAnalysis?.status === "pending" && <p role="status">正在审核和分析玩法…</p>}
-      {activeAnalysis?.status === "needs_review" && <p className="notice" role="status">等待人工审核。审核通过后会继续分析。</p>}
-      {activeAnalysis?.status === "rejected" && <p className="notice" role="status">输入未通过内容审核。修改创意或附件后可再次分析。</p>}
-      {activeAnalysis?.status === "failed" && <p className="notice" role="status">玩法分析暂时失败，可以重新分析。</p>}
-      {activeAnalysis?.spec && <div className="stack">
-        <h3>玩法分析</h3>
-        <p>{activeAnalysis.spec.title} · {activeAnalysis.spec.ending.mode === "endless" ? "无尽玩法" : "有通关条件"}</p>
-        <ul>
-          {activeAnalysis.spec.rules.map(({ id, transition }) => <li key={id}>{transition.trigger} → {transition.to}</li>)}
-          <li>{activeAnalysis.spec.ending.acceptance.expected}</li>
-        </ul>
-        {activeAnalysis.route?.mode === "preset" && <p className="badge">预设玩法</p>}
-        {activeAnalysis.route?.mode === "custom" && <p className="badge">自定义玩法</p>}
-        {activeAnalysis.blocked === "custom_generation_unavailable" && <p className="notice">这些规则需要自定义玩法。当前账号暂未开放此能力。</p>}
-        {activeAnalysis.blocked === "unsupported" && <p className="notice">当前支持单人 2D 游戏。</p>}
-        {activeAnalysis.spec.questions.map(({ text }) => <p className="notice" key={text}>{text}</p>)}
-      </div>}
       <div className={`actions ${styles.composerActions}`}>
-      {canSubmit ? <button className="btn-primary" type="button" onClick={() => void submit("generate")} disabled={submitting || restoring || lastSubmitted === inputKey}>
-        {submitting ? "提交中…" : "生成游戏"}
-      </button> : <button className="btn-primary" type="button" onClick={() => void analyze()} disabled={submitting || restoring || !hasInput ||
-        lastSubmitted === inputKey || Boolean(analysisId && !analysis) ||
+      <button className="btn-primary" type="button" onClick={() => void analyze()} disabled={submitting || restoring || !hasInput ||
+        lastSubmitted === inputKey || checkingAnalysis ||
         Boolean(activeAnalysis && activeAnalysis.status !== "failed" && !activeAnalysis.taskId)}>
-        {lastSubmitted === inputKey || activeAnalysis?.taskId ? "已提交" : "分析玩法"}
-      </button>}
+        {confirmed ? "已提交" : analyzing ? "正在分析…" : activeAnalysis?.status === "ready" ? "分析已完成" : "分析玩法"}
+      </button>
       {versionEndpoint && <>
         <button type="button" disabled={submitting || !hasInput} onClick={() => void submit("save")}>保存草稿</button>
         <button type="button" disabled={submitting || restoring} onClick={restoreOriginal}>恢复原输入</button>
@@ -363,11 +374,33 @@ export function CreateComposer({ limits, initialTaskId, editing, storageScope }:
       </div>
       {submissionMessage && <p className="notice" role="status">{submissionMessage}</p>}
     </section>
-    {taskId ? <TaskProgress key={taskId} taskId={taskId} onEdit={() => document.getElementById("game-idea")?.focus()} /> : (
-      <section className="panel stack"><h2>生成进度</h2><div className={styles.emptyProgress}>
-        <strong>等待提交创意</strong><p className="meta">提交后可在这里查看生成阶段和结果。</p>
-      </div></section>
-    )}
+    <section aria-labelledby="progress-heading" className={`panel stack ${styles.progressPanel}`}>
+      <div className={styles.progressGroup}>
+        <h2 id="progress-heading" ref={progressHeading} tabIndex={-1}>生成进度</h2>
+        {progressLabel && <span className="badge" role="status">{progressLabel}</span>}
+      </div>
+      {(!visibleTaskId || confirmed) && <AnalysisProgress status={activeAnalysis?.status} stage={activeAnalysis?.stage}
+        reviewPassed={activeAnalysis?.reviewPassed} rejectionReason={activeAnalysis?.rejectionReason}
+        confirming={submitting && activeAnalysis?.status === "ready"} confirmed={confirmed} blocked={Boolean(activeAnalysis?.blocked)}
+        questionCount={activeAnalysis?.spec?.questions.length ?? 0} loading={restoring || checkingAnalysis}
+        onOpen={activeAnalysis?.spec && !confirmed ? () => {
+          setSubmissionMessage("");
+          confirmation.current?.showModal();
+        } : undefined} />}
+      <section aria-labelledby="generation-progress-heading" className={styles.generationGroup}>
+        <div className={styles.progressGroup}>
+          <h3 id="generation-progress-heading">游戏生成</h3>
+          {!visibleTaskId && <span className="meta">尚未开始</span>}
+        </div>
+        {visibleTaskId ? <TaskProgress key={visibleTaskId} taskId={visibleTaskId} onEdit={() => document.getElementById("game-idea")?.focus()} /> :
+          <p className="meta">{analysisId ? "确认玩法规格后，即可开始生成。" : "提交创意后可查看玩法分析和生成进度。"}</p>}
+      </section>
+    </section>
+    <GameplayConfirmation dialog={confirmation} analysisId={analysisId} spec={activeAnalysis?.spec} previousSpec={previousSpec}
+      status={activeAnalysis?.status} blocked={activeAnalysis?.blocked} rejectionReason={activeAnalysis?.rejectionReason}
+      busy={submitting} canSubmit={canSubmit} message={submissionMessage} idea={idea} ideaLimit={ideaLimit}
+      attachmentNames={new Map(attachments.flatMap((item) => item.attachmentId ? [[item.attachmentId, item.name]] : []))}
+      onAnswer={(updatedIdea) => void analyze(updatedIdea)} onConfirm={() => void submit("generate")} onRetry={() => void analyze()} />
     </div>
   );
 }

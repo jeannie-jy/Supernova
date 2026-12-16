@@ -9,14 +9,6 @@ export const progressCursor = z.object({
   after: z.coerce.number().int().min(0).max(2147483647),
 });
 
-export async function latestGenerationTask(userId: string) {
-  const [task] = await db.select({ id: generationTasks.id }).from(generationTasks)
-    .innerJoin(games, eq(games.id, generationTasks.gameId))
-    .where(and(eq(generationTasks.submittedBy, userId), eq(games.ownerId, userId)))
-    .orderBy(desc(generationTasks.createdAt), desc(generationTasks.id)).limit(1);
-  return task?.id;
-}
-
 export async function generationProgress(userId: string, taskId: string, cursor?: z.infer<typeof progressCursor>) {
   return db.transaction(async (tx) => {
     const [attempt] = await tx.select({

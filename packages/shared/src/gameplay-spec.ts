@@ -76,7 +76,11 @@ export const gameplaySpecSchema = z.strictObject({
   }),
   materials: z.array(z.strictObject({ purpose: description, sources })).max(12),
   preferences: z.strictObject({ palette: platformPaletteSchema.nullable(), visualNotes: z.string().max(1_000) }),
-  questions: z.array(z.strictObject({ text: description, sources })).max(8),
+  questions: z.array(z.strictObject({
+    text: description,
+    sources,
+    options: z.array(z.string().trim().min(1).max(120)).min(2).max(4).optional(),
+  })).max(8),
 }).superRefine((spec, context) => {
   if ((spec.ending.mode === "finite") !== (spec.ending.win !== null)) {
     context.addIssue({ code: "custom", path: ["ending", "win"], message: "A finite game has a win condition. An endless game has none." });

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { requireUser } from "../../src/auth/session";
-import { latestGenerationTask } from "../../src/generation/progress";
 import { CreateComposer } from "./composer";
 import { generationLimits } from "../../src/generation/submit";
 import { taskInput, versionInput } from "../../src/generation/version-input";
@@ -12,10 +11,10 @@ import { resendVerification } from "../verify-email/actions";
 export default async function CreatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ verification?: string; task?: string; game?: string; version?: string }>;
+  searchParams: Promise<{ verification?: string; task?: string; game?: string; version?: string; draft?: string }>;
 }) {
   const user = await requireUser("/create");
-  const { verification, task, game, version } = await searchParams;
+  const { verification, task, game, version, draft } = await searchParams;
   const canGenerate = Boolean(user.emailVerifiedAt || user.hasOAuthIdentity);
   const ids = z.object({ game: z.uuid(), version: z.uuid() }).safeParse({ game, version });
   const source = canGenerate && ids.success ? await versionInput(user.id, ids.data.game, ids.data.version) : undefined;
@@ -25,7 +24,7 @@ export default async function CreatePage({
   const priorInput = requestedTaskId && !game && !version ? await taskInput(user.id, requestedTaskId) : undefined;
   const editing = source && ids.success ? { ...ids.data, draft: source.draft, originalDraft: source.originalDraft } :
     remix && gameId ? { game: gameId, version: undefined, draft: remix.draft } : priorInput;
-  const taskId = canGenerate ? requestedTaskId ?? (editing ? undefined : await latestGenerationTask(user.id)) : undefined;
+  const draftId = !task && !game && !version ? z.uuid().safeParse(draft).data : undefined;
   const verificationMessage = verification === "sent" ? "验证邮件已发送。" :
     verification === "limited" ? "请等待一分钟后再重试。" :
     verification === "unavailable" ? "暂时无法发送，请稍后重试。" : "";
@@ -48,8 +47,8 @@ export default async function CreatePage({
       )}
       {canGenerate && (game || version) && !editing && <p className="notice">此版本没有可编辑的创意快照。</p>}
       {remix && <p className="notice">原作《{remix.attribution.title}》 · 作者 {remix.attribution.author}</p>}
-      {canGenerate && <CreateComposer key={editing?.version ?? requestedTaskId ?? editing?.game ?? "new"} limits={generationLimits()}
-        initialTaskId={taskId} editing={editing} storageScope={user.id} />}
+      {canGenerate && <CreateComposer key={editing?.version ?? requestedTaskId ?? editing?.game ?? draftId ?? "new"} limits={generationLimits()}
+        initialTaskId={requestedTaskId} editing={editing} storageScope={user.id} draftId={draftId} />}
         <div><Link className="btn" href="/my-games?view=tasks">查看生成任务历史</Link></div>
         </div>
       </main>

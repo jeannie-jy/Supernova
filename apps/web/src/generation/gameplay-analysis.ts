@@ -95,7 +95,13 @@ export async function getGameplayAnalysis(userId: string, id: string) {
   const names = new Map(files.map(({ id, name }) => [id, name]));
   const draft = { idea: input.idea, attachments: input.attachments.map((item) => ({ ...item, name: names.get(item.id) })) };
   const stale = row.status === "pending" && Date.now() - (row.reviewedAt ?? row.createdAt).getTime() > 1_200_000;
-  const base = { id, status: stale ? "failed" : row.status, input: draft, targetGameId: row.targetGameId, taskId: row.taskId };
+  const stage = !row.runId ? "queued" : !row.reviewedAt ? "review" : !row.spec ? "attachments" : "rules";
+  const base = {
+    id, status: stale ? "failed" : row.status, input: draft, targetGameId: row.targetGameId, taskId: row.taskId,
+    rejectionReason: row.status === "rejected" ? row.rejectionReason : null,
+    stage: row.status === "pending" && !stale ? stage : null,
+    reviewPassed: Boolean(row.reviewedAt) && row.status !== "rejected",
+  };
   if (row.capabilityVersion !== presetCapabilityVersion) return { ...base, status: "failed" };
   if (row.status !== "ready") return base;
   const spec = gameplaySpecSchema.parse(row.spec);
